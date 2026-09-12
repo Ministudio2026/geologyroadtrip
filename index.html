@@ -141,9 +141,10 @@
   .toggle-btn.active.divergent{background:#0077b6;}
   .toggle-btn.active.transform{background:#7b2cbf;}
 
-  /* rock cycle scenes */
-  .scene{opacity:0;transition:opacity .5s ease;}
-  .scene.active{opacity:1;}
+  /* rock cycle scenes — opacity is driven continuously from JS as the
+     slider moves, so scenes gently cross-fade into each other instead
+     of snapping; this short transition just smooths between input ticks */
+  .scene{opacity:0;transition:opacity .1s linear;}
   .rc-bg{transition:fill 1s ease;}
 
   /* earth layers */
@@ -408,7 +409,7 @@ const PLACES = [
     emoji: '🌊',
     color: '#3a86ff',
     blurb: "You're looking at giant stone towers standing alone in the sea! About 10–20 million years ago, this whole area was the floor of a shallow ocean. Trillions of tiny sea creatures died and their shells piled up on the seabed, squashing together over millions of years into soft limestone rock. Ever since, huge waves have been smashing into the cliffs, carving out sea caves, then arches, then finally leaving these tall stacks standing on their own. The waves are still eating away at the rock today — some stacks that used to stand here have already collapsed into the sea!",
-    link: { section: 'rockcycle', preset: 32, label: 'See how sedimentary rock forms →' }
+    link: { section: 'rockcycle', preset: 42, label: 'See how sedimentary rock forms →' }
   },
   {
     id: 'mount-gambier',
@@ -426,7 +427,7 @@ const PLACES = [
     emoji: '⛰️',
     color: '#ffb703',
     blurb: "These jagged mountains were once perfectly flat layers of sand and mud, sitting at the bottom of a giant basin about 400 million years ago — long before dinosaurs existed anywhere on Earth. Enormous forces inside the Earth folded and tilted those flat layers, a bit like a rug scrunched up against a wall. Millions of years of rivers and weather then carved out the valleys in between, leaving these dramatic, tilted sandstone ridges standing tall above the plains.",
-    link: { section: 'rockcycle', preset: 34, label: 'See how sedimentary rock forms →' }
+    link: { section: 'rockcycle', preset: 44, label: 'See how sedimentary rock forms →' }
   },
   {
     id: 'kangaroo-island',
@@ -444,16 +445,35 @@ const PLACES = [
    specific trip. Reads PLACES only for the "jump to tool" links above.
    ===================================================================== */
 
-const ROCK_STAGES = [
-  { id:'igneous', max:22, title:'Igneous Rock', scene:'scene-igneous',
-    text:"Melted rock called magma has cooled down and turned solid. That's igneous rock — the same way lava from a volcano hardens into stone." },
-  { id:'sedimentary', max:48, title:'Sedimentary Rock', scene:'scene-sedimentary',
-    text:"Wind, rain and rivers slowly break rock down into tiny grains. Layer after layer of those grains piles up and squashes together into sedimentary rock — like a stack of pancakes pressed flat over millions of years." },
-  { id:'metamorphic', max:76, title:'Metamorphic Rock', scene:'scene-metamorphic',
-    text:"Buried deep underground, rock gets squeezed by enormous pressure and baked by heat — without ever fully melting. It transforms into metamorphic rock, its crystals bending and banding like folded fudge." },
-  { id:'melting', max:100, title:'Back to Magma', scene:'scene-melting',
-    text:"Deep and hot enough, the rock finally melts completely into magma again. One day it will cool once more into brand new igneous rock. The rock cycle never really stops!" }
+/* Eight narrative micro-stages instead of four, so dragging the slider
+   feels like a gradual journey rather than a handful of sudden jumps —
+   each step describes what's happening right in between the "big"
+   rock types, not just the end states themselves. */
+const ROCK_STEPS = [
+  { min:0,  title:'Solid & Cool', color:'#e85d04',
+    text:"Melted rock called magma has cooled all the way down and turned solid. That's igneous rock — the same way lava from a volcano hardens into stone." },
+  { min:12, title:'Cracking Apart', color:'#f3722c',
+    text:"Sun, rain, wind and ice attack the surface of the rock, working into tiny cracks and prying off flakes and grains, bit by bit, year after year." },
+  { min:25, title:'Worn Into Grains', color:'#f8961e',
+    text:"Rivers and wind carry those worn-off grains far away and drop them somewhere new — as sand on a beach, or mud on a riverbed." },
+  { min:38, title:'Pressed Into Layers', color:'#f9c74f',
+    text:"Layer after layer of grains piles up on top of each other. The weight above squashes and cements the layers together into sedimentary rock — like a stack of pancakes pressed flat." },
+  { min:50, title:'Buried & Squeezed', color:'#90be6d',
+    text:"That rock is slowly buried deeper and deeper underground, where it starts to feel real pressure — and rising heat — for the very first time." },
+  { min:62, title:'Changing Shape', color:'#9d4edd',
+    text:"Under enormous pressure and heat, the rock transforms into metamorphic rock — without ever fully melting. Its crystals bend and band like folded fudge." },
+  { min:75, title:'Nearing the Melting Point', color:'#c1121f',
+    text:"Buried even deeper still, the metamorphic rock keeps getting hotter — inching closer and closer to the point where it will melt." },
+  { min:88, title:'Melting Into Magma', color:'#ff4d6d',
+    text:"Deep and hot enough at last, the rock fully melts into magma again. One day it will cool once more into brand new igneous rock — the cycle never really stops!" }
 ];
+
+/* Where each illustrated scene is "fully itself" on the 0–100 slider.
+   Every scene's opacity is calculated continuously from the slider
+   value (see updateRockCycle), so nearby scenes gently dissolve into
+   one another instead of switching abruptly at a fixed cut-off. */
+const ROCK_SCENE_ANCHORS = { 'scene-igneous':0, 'scene-sedimentary':44, 'scene-metamorphic':68.5, 'scene-melting':100 };
+const ROCK_BLEND_WIDTH = 34;
 
 const EARTH_LAYERS = [
   { id:'crust', name:'Crust', color:'#4caf50',
@@ -509,13 +529,26 @@ document.addEventListener('click', e => {
 
 /* ---------- Rock Cycle ---------- */
 const rcSlider = $('#rcSlider');
-function stageForValue(v){ return ROCK_STAGES.find(s => v <= s.max) || ROCK_STAGES[ROCK_STAGES.length-1]; }
+function stepForValue(v){
+  let step = ROCK_STEPS[0];
+  for(const s of ROCK_STEPS){ if(v >= s.min) step = s; else break; }
+  return step;
+}
 function updateRockCycle(){
   const v = Number(rcSlider.value);
-  const stage = stageForValue(v);
-  $('#rcStageTitle').textContent = stage.title;
-  $('#rcText').textContent = stage.text;
-  ROCK_STAGES.forEach(s => document.getElementById(s.scene).classList.toggle('active', s.id === stage.id));
+  const step = stepForValue(v);
+  $('#rcStageTitle').textContent = step.title;
+  $('#rcStageTitle').style.color = step.color;
+  $('#rcText').textContent = step.text;
+  $('#rcSentence').style.setProperty('--accent', step.color);
+  rcSlider.style.setProperty('--accent', step.color);
+  // Continuous cross-fade: each scene's opacity depends on how close the
+  // slider is to that scene's anchor point, softened with a curve so
+  // scenes stay visible (not washed out) through the middle of a blend.
+  Object.entries(ROCK_SCENE_ANCHORS).forEach(([sceneId, anchor]) => {
+    const raw = Math.max(0, 1 - Math.abs(v - anchor) / ROCK_BLEND_WIDTH);
+    document.getElementById(sceneId).style.opacity = Math.pow(raw, 0.6);
+  });
 }
 rcSlider.addEventListener('input', updateRockCycle);
 
