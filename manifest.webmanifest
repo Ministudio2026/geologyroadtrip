@@ -1,0 +1,16 @@
+{
+  "name": "Rock Road Trip",
+  "short_name": "Rock Trip",
+  "description": "Tap and slide your way through Earth's biggest secrets — works offline in the back seat.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fef6e4",
+  "theme_color": "#fef6e4",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
