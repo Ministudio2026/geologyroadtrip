@@ -2,404 +2,973 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fef6e4">
 <title>Road Trip Geology Explorer</title>
 <style>
+  /* =====================================================================
+     DESIGN TOKENS — "junior geologist expedition" style from the Stitch
+     project: thick ink outlines, hard offset shadows, sandy paper.
+     Everything is built in: no web fonts, no CDNs, works fully offline.
+     ===================================================================== */
   :root{
-    --bg:#fef6e4;
-    --ink:#2b2d42;
-    --card:#ffffff;
-    --rock:#e85d04;
-    --rock-dark:#c44601;
-    --layers:#3a86ff;
-    --layers-dark:#2667cc;
-    --time:#8338ec;
-    --time-dark:#6420bf;
-    --plates:#d00000;
-    --plates-dark:#a30000;
-    --places:#06a77d;
-    --places-dark:#048a67;
-    --radius:22px;
-    --shadow: 0 6px 0 rgba(0,0,0,0.12);
+    --sand:#fef6e4; --surface:#fffdf7; --muted:#f3e6cc;
+    --ink:#2b2d42; --ink2:#4a4e69;
+    --rock:#e85d04;   --rock-d:#9d3c00;
+    --earth:#3a86ff;  --earth-d:#0052cc;
+    --time:#8338ec;   --time-d:#5214a8;
+    --plates:#d00000; --plates-d:#850000;
+    --places:#06a77d; --places-d:#036b50;
+    --gold:#ffb703;   --gold-d:#b57c00;
+    --stone:#d8d2c5;  --stone-ink:#6e6a61;
+    --primary:#c94a00;
+    --display:"Baloo 2","Arial Rounded MT Bold","SF Pro Rounded",ui-rounded,"Nunito","Trebuchet MS",system-ui,sans-serif;
+    --body:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;}
   body{
-    background:var(--bg);
-    color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Verdana,sans-serif;
-    min-height:100vh;
-    padding-bottom:calc(78px + env(safe-area-inset-bottom));
-    overflow-x:hidden;
+    background:var(--sand);color:var(--ink);font-family:var(--body);font-size:18px;line-height:1.45;
+    min-height:100vh;overflow-x:hidden;
+    padding-bottom:calc(84px + env(safe-area-inset-bottom));
   }
-  h1,h2,h3{margin:0 0 .3em 0;line-height:1.15;}
-  p{margin:0 0 .6em 0;}
-  button{font-family:inherit;}
+  h1,h2,h3{font-family:var(--display);font-weight:800;margin:0;line-height:1.1;}
+  p{margin:0;}
+  button{font-family:inherit;color:inherit;}
+  svg{display:block;}
+  [hidden]{display:none!important;}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
 
-  /* ---------- HEADER ---------- */
-  header{
-    position:sticky;top:0;z-index:20;
-    background:linear-gradient(135deg,#ffd166,#f4a261);
-    padding:14px 16px calc(14px + env(safe-area-inset-top)) 16px;
-    padding-top:calc(14px + env(safe-area-inset-top));
-    display:flex;align-items:center;gap:10px;
-    box-shadow:0 3px 0 rgba(0,0,0,.08);
-  }
-  header .logo{
-    font-size:1.5rem;line-height:1;cursor:pointer;
-    display:flex;align-items:center;gap:8px;
-    font-weight:900;color:#5a2d0c;letter-spacing:-.5px;
-  }
-  header .logo span.emoji{font-size:1.6rem;}
-  header .section-name{
-    margin-left:auto;font-size:.8rem;font-weight:700;
-    background:rgba(255,255,255,.55);padding:6px 12px;border-radius:999px;color:#5a2d0c;
-  }
+  /* topographic contour background */
+  .topo{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.35;width:100%;height:100%;}
+  main{position:relative;z-index:1;max-width:768px;margin:0 auto;padding:20px 16px 8px;}
+  section.screen{display:flex;flex-direction:column;gap:20px;}
 
-  main{max-width:640px;margin:0 auto;padding:16px;}
+  /* ---------- toy building blocks ---------- */
+  .box{
+    border:3px solid var(--ink);border-radius:24px;background:var(--surface);
+    box-shadow:0 6px 0 var(--sh,var(--ink));
+  }
+  .press{cursor:pointer;transition:transform 90ms ease-out, box-shadow 90ms ease-out;}
+  @media (hover:hover){ .press:hover{transform:translateY(-2px);} }
+  .press:active{transform:translateY(4px);box-shadow:0 2px 0 var(--sh,var(--ink));}
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;border:2px solid var(--ink);border-radius:999px;
+    padding:3px 12px;font:700 15px/1.3 var(--mono);background:var(--sand);color:var(--ink);white-space:nowrap;
+  }
+  .pill.label{font-family:var(--display);font-weight:800;font-size:15px;}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:8px 22px;
+    border:3px solid var(--ink);border-radius:999px;font:800 18px/1.1 var(--display);text-decoration:none;
+    background:var(--bg,var(--surface));color:var(--fg,var(--ink));box-shadow:0 5px 0 var(--sh,var(--ink));
+  }
+  .c-rock{--bg:var(--rock);--sh:var(--rock-d);--fg:#fff;background:var(--rock);color:#fff;}
+  .c-earth{--bg:var(--earth);--sh:var(--earth-d);--fg:#fff;background:var(--earth);color:#fff;}
+  .c-time{--bg:var(--time);--sh:var(--time-d);--fg:#fff;background:var(--time);color:#fff;}
+  .c-plates{--bg:var(--plates);--sh:var(--plates-d);--fg:#fff;background:var(--plates);color:#fff;}
+  .c-places{--bg:var(--places);--sh:var(--places-d);--fg:#fff;background:var(--places);color:#fff;}
+  .c-places-d{--bg:var(--places-d);--sh:#02402f;--fg:#fff;background:var(--places-d);color:#fff;}
+  .c-gold{--bg:var(--gold);--sh:var(--gold-d);--fg:var(--ink);background:var(--gold);color:var(--ink);}
+  .c-sand{--bg:var(--sand);--sh:var(--ink);--fg:var(--ink);background:var(--sand);color:var(--ink);}
+  .c-surface{--bg:var(--surface);--sh:var(--ink);--fg:var(--ink);background:var(--surface);color:var(--ink);}
+  .inset{border:3px solid var(--ink);border-radius:18px;background:var(--sand);padding:12px 14px;}
+  .kicker{font:800 16px/1.2 var(--display);color:var(--primary);}
+  .muted{color:var(--ink2);}
+
+  @keyframes popIn{0%{transform:scale(.96);opacity:.5;}100%{transform:scale(1);opacity:1;}}
+  .pop{animation:popIn 220ms cubic-bezier(.2,.8,.2,1);}
 
   /* ---------- HOME ---------- */
-  #home .intro{
-    text-align:center;padding:18px 8px 6px;
-  }
-  #home .intro h1{font-size:1.7rem;color:var(--rock-dark);}
-  #home .intro p{color:#5a5a6a;font-size:.95rem;}
-  .home-grid{
-    display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px;
-  }
-  @media (max-width:380px){.home-grid{grid-template-columns:1fr;}}
-  .home-card{
-    border:none;border-radius:var(--radius);padding:18px 14px;
-    color:#fff;text-align:left;cursor:pointer;box-shadow:var(--shadow);
-    display:flex;flex-direction:column;gap:6px;min-height:120px;
-    transform:translateY(0);transition:transform .1s;
-  }
-  .home-card:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.12);}
-  .home-card .ic{font-size:2rem;}
-  .home-card b{font-size:1.02rem;}
-  .home-card small{opacity:.9;font-size:.78rem;}
-  .home-card.rock{background:linear-gradient(160deg,var(--rock),var(--rock-dark));}
-  .home-card.layers{background:linear-gradient(160deg,var(--layers),var(--layers-dark));}
-  .home-card.time{background:linear-gradient(160deg,var(--time),var(--time-dark));}
-  .home-card.plates{background:linear-gradient(160deg,var(--plates),var(--plates-dark));}
-  .home-card.places{background:linear-gradient(160deg,var(--places),var(--places-dark));grid-column:1/-1;}
+  .hero{overflow:hidden;}
+  .hero .scene{background:#d9ecff;border-bottom:3px solid var(--ink);}
+  .hero .scene svg{width:100%;height:auto;}
+  .hero .titles{padding:16px 20px 20px;text-align:center;}
+  .hero h1{font-size:clamp(40px,11vw,60px);line-height:.95;letter-spacing:-.5px;text-shadow:0 4px 0 var(--ink);}
+  .hero h1 .a{display:block;color:var(--rock);}
+  .hero h1 .b{display:block;color:var(--earth);}
+  .hero p{margin-top:10px;font-size:18px;}
+  #car-bob{animation:bob 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center;}
+  @keyframes bob{0%,100%{transform:translate(155px,118px) rotate(-4deg);}50%{transform:translate(155px,115px) rotate(-3deg);}}
 
-  /* ---------- SECTION SHELL ---------- */
-  .tool-header{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
-  .tool-header h2{font-size:1.35rem;}
-  .tool-header .pill{
-    font-size:1.4rem;width:44px;height:44px;border-radius:14px;
-    display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;
-  }
-  .pill.rock{background:var(--rock);} .pill.layers{background:var(--layers);}
-  .pill.time{background:var(--time);} .pill.plates{background:var(--plates);}
-  .pill.places{background:var(--places);}
+  .status{padding:18px;display:flex;flex-direction:column;gap:14px;}
+  .status-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;}
+  .who{display:flex;align-items:center;gap:12px;}
+  .avatar{width:64px;height:64px;border:3px solid var(--ink);border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .who .lvl{font:800 20px/1.15 var(--display);}
+  .who .xp{font:700 15px/1.3 var(--mono);color:var(--ink2);}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;}
+  .badge{position:relative;width:48px;height:48px;border:2px solid var(--ink);border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--stone);}
+  .badge svg{width:26px;height:26px;}
+  .badge .lock{fill:var(--stone-ink);}
+  .badge .art{display:none;}
+  .badge.earned{background:var(--gold);}
+  .badge.earned .lock{display:none;}
+  .badge.earned .art{display:block;}
+  .badge .spark{position:absolute;top:-7px;right:-7px;width:18px;height:18px;display:none;}
+  .badge.earned .spark{display:block;}
+  .xpbar{position:relative;height:32px;border:2px solid var(--ink);border-radius:999px;background:var(--muted);overflow:hidden;}
+  .xpfill{height:100%;background:var(--gold);border-right:3px solid var(--ink);border-radius:999px 0 0 999px;display:flex;align-items:center;justify-content:flex-end;padding-right:3px;min-width:34px;transition:width .5s cubic-bezier(.2,.8,.2,1);}
+  .xpfill svg{width:24px;height:24px;flex-shrink:0;}
 
-  .diagram-card{
-    background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
-    padding:10px;margin-bottom:14px;overflow:hidden;
+  .section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .section-title h2{font-size:28px;}
+  .missions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}
+  .mcard{
+    min-width:0;border:3px solid var(--ink);border-radius:24px;padding:18px;text-align:left;
+    display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 0 var(--sh);
   }
-  .diagram-card svg{display:block;width:100%;height:auto;border-radius:14px;}
+  .mcard .row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+  .mcard .ico{width:64px;height:64px;border:2px solid var(--ink);border-radius:20px;background:var(--sand);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .mcard .ico svg{width:48px;height:48px;}
+  .mcard h3{font-size:24px;}
+  .mcard p{font:700 18px/1.25 var(--display);}
+  .mcard .done{display:none;}
+  .mcard.complete .done{display:inline-flex;}
+  .mcard.wide{grid-column:1/-1;}
+  .minimap{margin-top:6px;border:3px solid var(--ink);border-radius:16px;background:var(--sand);padding:10px 12px;color:var(--ink);}
+  .minimap svg{width:100%;height:64px;}
+  .minimap .names{display:grid;gap:6px;text-align:center;font:800 14px/1.15 var(--display);}
+  .minimap .names .tag{display:inline-block;margin-bottom:3px;}
+  .mcard .row.head{align-items:center;flex-wrap:wrap;}
+  @media (max-width:520px){
+    .missions{grid-template-columns:minmax(0,1fr);}
+    .mcard h3{font-size:22px;}
+    .section-title h2{font-size:24px;}
+    .fact .rocky{width:64px;height:64px;}
+    .fact .bubble::before{display:none;}
+    .minimap .names{font-size:12px;}
+  }
 
-  .sentence-panel{
-    background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);
-    padding:16px 18px;margin-bottom:16px;position:relative;
-    border-left:10px solid var(--accent,#999);
-    font-size:1rem;line-height:1.5;
-  }
-  .sentence-panel .tag{
-    display:inline-block;font-weight:800;font-size:.8rem;text-transform:uppercase;
-    letter-spacing:.06em;color:var(--accent,#666);margin-bottom:6px;
-  }
+  .fact{padding:18px;display:flex;flex-direction:column;gap:12px;}
+  .fact .row{display:flex;align-items:center;gap:12px;}
+  .fact .rocky{width:96px;height:96px;flex-shrink:0;}
+  .fact .bubble{position:relative;flex:1;border:3px solid var(--ink);border-radius:20px;background:var(--sand);padding:14px 16px;}
+  .fact .bubble::before{content:"";position:absolute;left:-13px;top:30px;border:10px solid transparent;border-right-color:var(--ink);border-left:0;}
+  .fact .bubble h2{font-size:20px;color:var(--primary);margin-bottom:4px;}
+  .fact footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  #rocky-eyes{transition:transform .2s;}
+  .reset{display:block;margin:4px auto 0;background:none;border:none;font:700 15px var(--body);color:var(--ink2);text-decoration:underline;cursor:pointer;padding:12px;}
 
-  .slider-wrap{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;margin-bottom:16px;}
-  input[type=range]{
-    width:100%;height:34px;-webkit-appearance:none;appearance:none;background:transparent;margin:8px 0;
-  }
-  input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:999px;background:linear-gradient(90deg,#eee,#ddd);}
-  input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none;appearance:none;width:34px;height:34px;border-radius:50%;
-    background:var(--accent,#e85d04);border:4px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);
-    margin-top:-10px;cursor:pointer;
-  }
-  input[type=range]::-moz-range-track{height:14px;border-radius:999px;background:#ddd;}
-  input[type=range]::-moz-range-thumb{
-    width:34px;height:34px;border-radius:50%;background:var(--accent,#e85d04);border:4px solid #fff;
-    box-shadow:0 2px 6px rgba(0,0,0,.3);cursor:pointer;
-  }
-  .slider-labels{display:flex;justify-content:space-between;font-size:.72rem;font-weight:700;color:#888;margin-top:2px;}
-  .stage-title{text-align:center;font-weight:900;font-size:1.15rem;margin-bottom:2px;color:var(--accent,#333);}
+  /* ---------- MISSION SCREENS ---------- */
+  .mhead{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .mhead h1{flex:1;text-align:center;font-size:clamp(26px,6vw,34px);color:#fff;min-width:160px;}
+  .mhead .btn{padding:8px 18px;}
+  .mhead .btn svg{width:20px;height:20px;}
 
-  .toggle-row{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
-  .toggle-btn{
-    flex:1 1 auto;min-width:90px;border:none;border-radius:16px;padding:14px 10px;
-    background:#fff;box-shadow:var(--shadow);font-weight:800;font-size:.92rem;color:#666;cursor:pointer;
+  /* rock cycle */
+  .rc-card{padding:18px;display:flex;flex-direction:column;align-items:center;gap:14px;}
+  .rc-card > svg{width:100%;max-width:600px;height:auto;}
+  .rc-char{cursor:pointer;}
+  .rc-char .frame{transition:stroke-width .2s;}
+  .rc-char.on .frame{stroke-width:7;}
+  .rc-char:focus{outline:none;}
+  .rc-char:focus-visible .frame{stroke:var(--earth);}
+  .gauge{width:100%;display:flex;flex-direction:column;gap:10px;}
+  .gauge .top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+  .gauge .ends{display:flex;justify-content:space-between;font:800 16px var(--display);}
+  input[type=range].heat{
+    -webkit-appearance:none;appearance:none;width:100%;height:30px;border-radius:999px;border:3px solid var(--ink);
+    background:linear-gradient(90deg,#3a86ff 0%,#ffb703 45%,#e85d04 75%,#d00000 100%);outline:none;cursor:pointer;margin:6px 0;
   }
-  .toggle-btn .ic{display:block;font-size:1.4rem;margin-bottom:2px;}
-  .toggle-btn.active{color:#fff;transform:translateY(2px);box-shadow:0 3px 0 rgba(0,0,0,.15);}
-  .toggle-btn.active.convergent{background:var(--plates);}
-  .toggle-btn.active.divergent{background:#0077b6;}
-  .toggle-btn.active.transform{background:#7b2cbf;}
+  input[type=range].heat::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:50px;height:50px;border-radius:50%;background:var(--surface);border:4px solid var(--ink);box-shadow:0 4px 0 var(--ink);cursor:grab;}
+  input[type=range].heat::-moz-range-thumb{width:44px;height:44px;border-radius:50%;background:var(--surface);border:4px solid var(--ink);box-shadow:0 4px 0 var(--ink);cursor:grab;}
+  input[type=range].heat:focus-visible{box-shadow:0 0 0 4px var(--earth);}
+  .explain{padding:18px;display:flex;flex-direction:column;gap:12px;}
+  .explain h2{font-size:24px;color:var(--primary);}
+  .trip-spot{display:flex;align-items:center;gap:12px;}
+  .trip-spot .pin{width:48px;height:48px;border:2px solid var(--ink);border-radius:50%;background:var(--places);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 
-  /* rock cycle scenes — opacity is driven continuously from JS as the
-     slider moves, so scenes gently cross-fade into each other instead
-     of snapping; this short transition just smooths between input ticks */
-  .scene{opacity:0;transition:opacity .1s linear;}
-  .rc-bg{transition:fill 1s ease;}
-
-  /* earth layers */
-  .layer-shape{cursor:pointer;stroke:#fff;stroke-width:2;transition:filter .2s, stroke-width .2s;}
-  .layer-shape:active{filter:brightness(1.1);}
-  .layer-shape.selected{stroke:#2b2d42;stroke-width:4;}
-  .layer-key{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px;justify-content:center;}
-  .layer-chip{
-    display:flex;align-items:center;gap:6px;font-size:.78rem;font-weight:700;
-    background:#fff;border-radius:999px;padding:6px 12px;box-shadow:var(--shadow);cursor:pointer;color:#555;
+  /* layers */
+  .layers-grid{display:grid;grid-template-columns:7fr 5fr;gap:18px;align-items:stretch;}
+  .layers-grid > .box{padding:18px;display:flex;flex-direction:column;gap:12px;}
+  .layers-grid h2.small{font-size:20px;}
+  .layers-grid svg{width:100%;height:auto;}
+  .layer-shape{cursor:pointer;transition:stroke-width .2s;}
+  .layer-shape.sel{stroke-width:7;}
+  #drill{transition:transform 420ms cubic-bezier(.2,.8,.2,1);}
+  #drill-bit{transform-box:fill-box;transform-origin:center;animation:spin .5s linear infinite;}
+  @keyframes spin{0%,100%{transform:scaleX(1);}50%{transform:scaleX(.7);}}
+  .side h2{font-size:28px;}
+  .thermo{display:flex;align-items:center;gap:12px;}
+  .thermo .ic{width:48px;height:48px;border:2px solid var(--ink);border-radius:50%;background:var(--surface);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  #layer-temp{font:800 20px/1.2 var(--display);color:var(--plates);}
+  .wow{border:3px solid var(--ink);border-radius:18px;background:var(--gold);padding:12px 14px;}
+  .layer-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+  .layer-btns .btn{border-radius:22px;padding:8px 6px;font-size:17px;}
+  .layer-btns .btn.sel{outline:4px solid var(--ink);outline-offset:3px;}
+  @media (max-width:600px){
+    .layers-grid{grid-template-columns:1fr;}
+    .layer-btns{grid-template-columns:1fr 1fr;}
   }
-  .layer-chip .dot{width:12px;height:12px;border-radius:50%;}
-  .layer-chip.selected{outline:3px solid var(--ink);}
-
-  /* plates scenes */
-  .plate-scene{opacity:0;position:absolute;inset:0;transition:opacity .4s;}
-  .plate-scene.active{opacity:1;}
-  .plate-stage{position:relative;width:100%;padding-top:62%;}
-  .plate-stage svg{position:absolute;inset:0;width:100%;height:100%;}
-  .p-left,.p-right{transform-box:fill-box;transform-origin:center;}
-  .plate-scene.active .conv-left{animation:convL 2.6s ease-in-out infinite;}
-  .plate-scene.active .conv-right{animation:convR 2.6s ease-in-out infinite;}
-  .plate-scene.active .conv-peak{animation:peakRise 2.6s ease-in-out infinite;}
-  .plate-scene.active .div-left{animation:divL 2.6s ease-in-out infinite;}
-  .plate-scene.active .div-right{animation:divR 2.6s ease-in-out infinite;}
-  .plate-scene.active .div-gap{animation:gapGlow 2.6s ease-in-out infinite;}
-  .plate-scene.active .trans-left{animation:transL 1.8s ease-in-out infinite;}
-  .plate-scene.active .trans-right{animation:transR 1.8s ease-in-out infinite;}
-  .plate-scene.active .trans-bolt{animation:boltPulse 1.8s ease-in-out infinite;}
-  @keyframes convL{0%,100%{transform:translateX(0);}50%{transform:translateX(16px);}}
-  @keyframes convR{0%,100%{transform:translateX(0);}50%{transform:translateX(-16px);}}
-  @keyframes peakRise{0%,100%{transform:scaleY(.55);}50%{transform:scaleY(1);}}
-  @keyframes divL{0%,100%{transform:translateX(0);}50%{transform:translateX(-14px);}}
-  @keyframes divR{0%,100%{transform:translateX(0);}50%{transform:translateX(14px);}}
-  @keyframes gapGlow{0%,100%{opacity:.5;transform:scaleX(.7);}50%{opacity:1;transform:scaleX(1);}}
-  @keyframes transL{0%,100%{transform:translateY(0);}50%{transform:translateY(-10px);}}
-  @keyframes transR{0%,100%{transform:translateY(0);}50%{transform:translateY(10px);}}
-  @keyframes boltPulse{0%,50%,100%{opacity:0;}25%{opacity:1;}}
 
   /* time */
-  .time-icon{font-size:3rem;text-align:center;margin:6px 0;}
-  .time-card-title{text-align:center;font-weight:900;font-size:1.1rem;color:var(--time-dark);}
-  .time-card-years{text-align:center;font-weight:800;font-size:.85rem;color:#a06be0;margin-bottom:8px;}
+  .era{overflow:hidden;}
+  .era .scene{border-bottom:3px solid var(--ink);background:var(--muted);}
+  .era .scene svg{width:100%;height:auto;}
+  .era .scene .emoji-scene{font-size:96px;text-align:center;padding:30px 0;}
+  .era .cap{padding:18px;display:flex;flex-direction:column;gap:8px;}
+  .era .cap .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;}
+  .era h2{font-size:26px;}
+  .road-card{padding:18px;display:flex;flex-direction:column;gap:14px;}
+  .road-card .ends{display:flex;align-items:center;justify-content:space-between;gap:8px;font:800 15px var(--display);}
+  .road{position:relative;height:66px;display:flex;align-items:center;padding:0 18px;}
+  .road .track{width:100%;height:36px;border:3px solid var(--ink);border-radius:999px;background:var(--ink2);display:flex;align-items:center;padding:0 14px;overflow:hidden;}
+  .road .track i{display:block;width:100%;border-top:4px dashed var(--gold);}
+  #time-car{position:absolute;top:2px;transform:translateX(-50%);transition:left 300ms cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:2;}
+  #time-car svg{width:66px;height:44px;}
+  #timeSlider{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:3;margin:0;}
+  .signs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+  .sign{border:3px solid var(--ink);border-radius:16px;padding:8px 4px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;box-shadow:0 5px 0 var(--sh);}
+  .sign .ic{font-size:24px;line-height:1;}
+  .sign b{font:800 14px/1.1 var(--display);}
+  .sign small{font:700 13px/1.2 var(--mono);color:var(--ink2);}
+  @media (max-width:440px){ .sign b{display:none;} }
+
+  /* plates */
+  .tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  .tabs3 .btn{border-radius:22px;padding:8px 6px;min-height:60px;}
+  .tabs3 .btn svg{width:26px;height:26px;flex-shrink:0;}
+  @media (max-width:480px){ .tabs3 .btn{flex-direction:column;gap:2px;font-size:16px;} }
+  .xsec{overflow:hidden;}
+  .xsec .scene{border-bottom:3px solid var(--ink);background:var(--muted);}
+  .xsec .scene svg{width:100%;height:auto;}
+  .xsec .cap{padding:18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;}
+  .xsec .cap > div{flex:1;min-width:240px;}
+  .xsec h2{font-size:24px;margin-bottom:4px;}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch;}
+  .two > .box{padding:18px;display:flex;flex-direction:column;gap:10px;justify-content:space-between;}
+  .two h3{font-size:20px;}
+  #example-place{font:800 22px/1.15 var(--display);color:var(--primary);}
+  .meter{display:flex;align-items:flex-end;gap:8px;height:64px;}
+  .meter i{flex:1;border:2px solid var(--ink);border-radius:8px;background:var(--stone);transition:background .3s;}
+  @media (max-width:600px){ .two{grid-template-columns:1fr;} }
+  .anim .pushL{animation:pushL 2.4s ease-in-out infinite;}
+  .anim .pushR{animation:pushR 2.4s ease-in-out infinite;}
+  .anim .rise{animation:rise 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%;}
+  .anim .pullL{animation:pullL 2.4s ease-in-out infinite;}
+  .anim .pullR{animation:pullR 2.4s ease-in-out infinite;}
+  .anim .plume{animation:plume 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%;}
+  .anim .slideU{animation:slideU 1.8s ease-in-out infinite;}
+  .anim .slideD{animation:slideD 1.8s ease-in-out infinite;}
+  .anim .ring{animation:ring 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center;}
+  @keyframes pushL{0%,100%{transform:translateX(0);}50%{transform:translateX(14px);}}
+  @keyframes pushR{0%,100%{transform:translateX(0);}50%{transform:translateX(-14px);}}
+  @keyframes rise{0%,100%{transform:scaleY(.8);}50%{transform:scaleY(1);}}
+  @keyframes pullL{0%,100%{transform:translateX(0);}50%{transform:translateX(-12px);}}
+  @keyframes pullR{0%,100%{transform:translateX(0);}50%{transform:translateX(12px);}}
+  @keyframes plume{0%,100%{transform:scaleY(.85);}50%{transform:scaleY(1.05);}}
+  @keyframes slideU{0%,100%{transform:translateY(0);}50%{transform:translateY(-10px);}}
+  @keyframes slideD{0%,100%{transform:translateY(0);}50%{transform:translateY(10px);}}
+  @keyframes ring{0%{transform:scale(.6);opacity:1;}100%{transform:scale(1.25);opacity:0;}}
+  @keyframes quake{0%,100%{transform:translateX(0);}15%{transform:translateX(-7px) rotate(-.6deg);}30%{transform:translateX(7px) rotate(.6deg);}45%{transform:translateX(-6px);}60%{transform:translateX(6px);}75%{transform:translateX(-3px);}}
+  .quake{animation:quake 420ms ease-out;}
 
   /* places */
-  .place-card{
-    background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:16px;
-    border-top:10px solid var(--pc,#06a77d);
-  }
-  .place-card h3{font-size:1.15rem;display:flex;align-items:center;gap:8px;}
-  .place-card .region{font-size:.78rem;font-weight:700;color:#888;margin-bottom:8px;}
-  .place-card p{font-size:.95rem;line-height:1.5;color:#333;}
-  .place-jump{
-    margin-top:8px;border:none;border-radius:14px;padding:12px 14px;width:100%;
-    background:var(--pc,#06a77d);color:#fff;font-weight:800;font-size:.9rem;cursor:pointer;
-  }
+  .map{overflow:hidden;}
+  .map .scene{background:var(--earth);border-bottom:3px solid var(--ink);}
+  .map .scene svg{width:100%;height:auto;}
+  .map p{padding:14px 18px;}
+  .stamps{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch;}
+  .stamp{padding:12px;display:flex;flex-direction:column;gap:12px;justify-content:space-between;}
+  .stamp .frame{border:3px dashed var(--ink);border-radius:16px;background:var(--sand);padding:12px;display:flex;flex-direction:column;gap:8px;flex:1;}
+  .stamp .art{position:relative;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:#d9ecff;}
+  .stamp .art svg{width:100%;height:112px;}
+  .stamp .art .emoji-art{font-size:64px;text-align:center;line-height:112px;}
+  .stamp .seal{position:absolute;top:8px;right:8px;transform:rotate(-6deg);}
+  .stamp .seal.slam{animation:slam 260ms cubic-bezier(.2,.8,.2,1);}
+  @keyframes slam{0%{transform:scale(1.5) rotate(-14deg);opacity:.3;}100%{transform:scale(1) rotate(-6deg);opacity:1;}}
+  .stamp .meta{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+  .stamp h2{font-size:24px;}
+  .stamp .region{font:700 14px var(--mono);color:var(--ink2);}
+  .stamp details{border-top:2px dashed var(--stone);padding-top:6px;}
+  .stamp summary{cursor:pointer;font:800 16px var(--display);color:var(--places-d);padding:6px 0;}
+  .stamp details p{font-size:17px;}
+  .stamp footer{display:flex;flex-direction:column;gap:10px;}
+  .stamp footer .btn{width:100%;padding:8px 12px;font-size:17px;}
+  .tick{width:26px;height:26px;border:2px solid var(--ink);border-radius:7px;background:var(--surface);display:inline-flex;align-items:center;justify-content:center;font:800 18px var(--mono);}
+  .rock-igneous{background:var(--primary);color:#fff;}
+  .rock-sedimentary{background:var(--gold);color:var(--ink);}
+  .rock-metamorphic{background:var(--time);color:#fff;}
+  @media (max-width:600px){ .stamps{grid-template-columns:1fr;} }
 
   /* ---------- BOTTOM NAV ---------- */
   nav.tabbar{
-    position:fixed;left:0;right:0;bottom:0;z-index:30;
-    background:#fff;box-shadow:0 -3px 10px rgba(0,0,0,.08);
-    display:flex;padding:6px calc(4px + env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-right));
+    position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:3px solid var(--ink);
+    display:flex;justify-content:center;padding:6px calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));
   }
+  nav.tabbar .in{display:flex;gap:4px;width:100%;max-width:768px;}
   nav.tabbar button{
-    flex:1;border:none;background:none;display:flex;flex-direction:column;align-items:center;
-    gap:2px;padding:6px 2px;color:#999;font-size:.62rem;font-weight:800;border-radius:12px;cursor:pointer;
+    flex:1;border:2px solid transparent;background:none;display:flex;flex-direction:column;align-items:center;gap:1px;
+    padding:5px 2px;font:800 12px var(--display);color:var(--ink2);border-radius:14px;cursor:pointer;min-height:56px;justify-content:center;
   }
-  nav.tabbar button .ic{font-size:1.35rem;}
-  nav.tabbar button.active{color:var(--ink);background:#fef6e4;}
+  nav.tabbar button .ic{font-size:22px;line-height:1.1;}
+  nav.tabbar button.active{background:var(--sand);border-color:var(--ink);color:var(--ink);}
 
-  [hidden]{display:none!important;}
+  /* ---------- TOASTS + CONFETTI ---------- */
+  #toasts{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(92vw,460px);}
+  .toast{border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);padding:10px 16px;font:800 17px/1.25 var(--display);background:var(--surface);display:flex;align-items:center;gap:10px;animation:toastIn .3s cubic-bezier(.2,.8,.2,1);}
+  .toast.big{background:var(--gold);font-size:20px;}
+  .toast .e{font-size:26px;}
+  .toast.out{animation:toastOut .3s ease-in forwards;}
+  @keyframes toastIn{0%{transform:translateY(-30px) scale(.9);opacity:0;}100%{transform:none;opacity:1;}}
+  @keyframes toastOut{to{transform:translateY(-20px);opacity:0;}}
+  .confetti{position:fixed;top:-20px;width:12px;height:16px;z-index:60;pointer-events:none;border:2px solid var(--ink);border-radius:3px;animation:fall 1.6s cubic-bezier(.3,.6,.5,1) forwards;}
+  @keyframes fall{to{transform:translate(var(--dx),105vh) rotate(var(--rot));}}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important;}
+  }
 </style>
 </head>
 <body>
 
-<header>
-  <div class="logo" id="homeBtn"><span class="emoji">🚗</span>Rock Road Trip</div>
-  <div class="section-name" id="sectionName">Home</div>
-</header>
+<!-- subtle topographic contours + pebble doodles (decorative) -->
+<svg class="topo" aria-hidden="true" viewBox="0 0 768 1400" preserveAspectRatio="xMidYMin slice" fill="none">
+  <g stroke="#d8c8a8" stroke-linecap="round">
+    <path d="M-40 160 C120 110,210 240,360 190 C510 140,620 60,810 130" stroke-width="2.5"/>
+    <path d="M-30 210 C150 155,230 295,390 235 C550 175,640 105,810 175" stroke-width="2"/>
+    <path d="M-40 520 C110 470,220 560,340 520 C480 475,610 560,800 500" stroke-width="2.5"/>
+    <path d="M-20 575 C130 525,250 610,370 570 C500 525,630 610,800 555" stroke-width="2"/>
+    <path d="M80 860 C160 800,310 820,360 900 C410 980,260 1040,140 1010 C30 980,10 915,80 860Z" stroke-width="2.5"/>
+    <path d="M115 885 C175 840,285 855,320 910 C355 965,245 1005,160 985 C85 965,65 920,115 885Z" stroke-width="2"/>
+    <path d="M480 1120 C580 1060,720 1090,790 1170" stroke-width="2.5"/>
+    <path d="M440 1175 C560 1110,710 1140,800 1230" stroke-width="2"/>
+  </g>
+  <ellipse cx="78" cy="435" rx="14" ry="9" transform="rotate(-18 78 435)" fill="#e7d7b9" stroke="#c8b38c" stroke-width="2"/>
+  <ellipse cx="102" cy="448" rx="7" ry="5" fill="#e7d7b9" stroke="#c8b38c" stroke-width="2"/>
+  <polygon points="690,415 704,395 718,415 712,438 696,438" fill="#d9e6ff" stroke="#9db8e8" stroke-width="2"/>
+  <polygon points="56,745 68,728 80,745 75,764 61,764" fill="#ffe1cc" stroke="#e0ad89" stroke-width="2"/>
+  <ellipse cx="708" cy="790" rx="15" ry="10" fill="#e7d7b9" stroke="#c8b38c" stroke-width="2"/>
+  <polygon points="670,1290 684,1272 698,1290 692,1312 676,1312" fill="#e8dcff" stroke="#b9a3e8" stroke-width="2"/>
+</svg>
+
+<div id="toasts" aria-live="polite"></div>
 
 <main>
 
-  <!-- ============ HOME ============ -->
-  <section id="home">
-    <div class="intro">
-      <h1>Rock Road Trip 🪨</h1>
-      <p>Tap and slide your way through Earth's biggest secrets — no internet needed, perfect for the back seat!</p>
-    </div>
-    <div class="home-grid">
-      <button class="home-card rock" data-go="rockcycle">
-        <span class="ic">🪨</span><b>Rock Cycle</b><small>How rocks change form</small>
-      </button>
-      <button class="home-card layers" data-go="layers">
-        <span class="ic">🌍</span><b>Inside the Earth</b><small>Crust to core</small>
-      </button>
-      <button class="home-card time" data-go="time">
-        <span class="ic">⏳</span><b>Time Machine</b><small>Millions of years</small>
-      </button>
-      <button class="home-card plates" data-go="plates">
-        <span class="ic">🌋</span><b>Plate Boundaries</b><small>Mountains &amp; quakes</small>
-      </button>
-      <button class="home-card places" data-go="places">
-        <span class="ic">🗺️</span><b>Places We'll See</b><small>Our trip stops</small>
-      </button>
-    </div>
-  </section>
+  <!-- ===================================================== HOME -->
+  <section id="home" class="screen">
 
-  <!-- ============ ROCK CYCLE ============ -->
-  <section id="rockcycle" hidden>
-    <div class="tool-header"><div class="pill rock">🪨</div><h2>The Rock Cycle</h2></div>
-    <div class="diagram-card">
-      <svg viewBox="0 0 300 200" id="rcSvg">
-        <rect class="rc-bg" x="0" y="0" width="300" height="200" fill="#ffd166"/>
-        <g class="scene" id="scene-igneous">
-          <circle cx="252" cy="36" r="22" fill="#ffe08a"/>
-          <polygon points="70,190 150,60 230,190" fill="#8a3a1c"/>
-          <polygon points="120,120 150,60 180,120" fill="#ff5a1f"/>
-          <circle cx="150" cy="150" r="30" fill="#ff8c42" stroke="#c44601" stroke-width="4"/>
-        </g>
-        <g class="scene" id="scene-sedimentary">
-          <rect x="0" y="0" width="300" height="200" fill="#a9d6e5"/>
-          <path d="M50 20 Q58 40 50 58" stroke="#48cae4" stroke-width="5" fill="none" stroke-linecap="round"/>
-          <path d="M100 15 Q108 35 100 53" stroke="#48cae4" stroke-width="5" fill="none" stroke-linecap="round"/>
-          <path d="M150 20 Q158 40 150 58" stroke="#48cae4" stroke-width="5" fill="none" stroke-linecap="round"/>
-          <rect x="0" y="120" width="300" height="18" fill="#f2cc8f"/>
-          <rect x="0" y="138" width="300" height="18" fill="#e0ac69"/>
-          <rect x="0" y="156" width="300" height="18" fill="#c98a4b"/>
-          <rect x="0" y="174" width="300" height="26" fill="#a86b34"/>
-        </g>
-        <g class="scene" id="scene-metamorphic">
-          <rect x="0" y="0" width="300" height="200" fill="#5a189a"/>
-          <path d="M20 100 Q60 70 100 100 T180 100 T260 100" stroke="#e0aaff" stroke-width="10" fill="none" stroke-linecap="round"/>
-          <path d="M20 130 Q60 100 100 130 T180 130 T260 130" stroke="#c77dff" stroke-width="10" fill="none" stroke-linecap="round"/>
-          <polygon points="8,80 46,115 8,150" fill="#ff5a5f"/>
-          <polygon points="292,80 254,115 292,150" fill="#ff5a5f"/>
-        </g>
-        <g class="scene" id="scene-melting">
-          <rect x="0" y="0" width="300" height="200" fill="#3a0000"/>
-          <circle cx="150" cy="120" r="70" fill="#ff7b00"/>
-          <circle cx="150" cy="120" r="42" fill="#ffd60a"/>
-        </g>
-      </svg>
-    </div>
-    <div class="slider-wrap">
-      <div class="stage-title" id="rcStageTitle" style="--accent:#e85d04">Igneous Rock</div>
-      <input type="range" id="rcSlider" min="0" max="100" value="8" style="--accent:#e85d04">
-      <div class="slider-labels"><span>🌋 Cools</span><span>🌧️ Weathers</span><span>🔥 Squeezes</span><span>🌡️ Melts</span></div>
-    </div>
-    <div class="sentence-panel" id="rcSentence" style="--accent:#e85d04">
-      <span class="tag">What's happening</span>
-      <p id="rcText">Loading…</p>
-    </div>
-  </section>
-
-  <!-- ============ LAYERS OF EARTH ============ -->
-  <section id="layers" hidden>
-    <div class="tool-header"><div class="pill layers">🌍</div><h2>Inside the Earth</h2></div>
-    <div class="diagram-card">
-      <svg viewBox="0 0 220 220" id="layersSvg">
-        <circle class="layer-shape" data-layer="crust" cx="110" cy="110" r="100"/>
-        <circle class="layer-shape" data-layer="mantle" cx="110" cy="110" r="82"/>
-        <circle class="layer-shape" data-layer="outer-core" cx="110" cy="110" r="52"/>
-        <circle class="layer-shape" data-layer="inner-core" cx="110" cy="110" r="24"/>
-      </svg>
-    </div>
-    <div class="layer-key" id="layerKey"></div>
-    <div class="sentence-panel" id="layerSentence" style="--accent:#3a86ff">
-      <span class="tag">Tap a layer above</span>
-      <p id="layerText">Which layer do you want to explore first?</p>
-    </div>
-  </section>
-
-  <!-- ============ GEOLOGICAL TIME ============ -->
-  <section id="time" hidden>
-    <div class="tool-header"><div class="pill time">⏳</div><h2>Geological Time Machine</h2></div>
-    <div class="diagram-card">
-      <div class="time-icon" id="timeIcon">🚗</div>
-      <div class="time-card-title" id="timeTitle">Right Now</div>
-      <div class="time-card-years" id="timeYears">Today</div>
-    </div>
-    <div class="slider-wrap">
-      <input type="range" id="timeSlider" min="0" max="4" step="1" value="4" style="--accent:#8338ec">
-      <div class="slider-labels"><span>Oldest</span><span>Newest</span></div>
-    </div>
-    <div class="sentence-panel" id="timeSentence" style="--accent:#8338ec">
-      <span class="tag">What was happening</span>
-      <p id="timeText">Loading…</p>
-    </div>
-  </section>
-
-  <!-- ============ PLATE BOUNDARIES ============ -->
-  <section id="plates" hidden>
-    <div class="tool-header"><div class="pill plates">🌋</div><h2>Plate Boundaries</h2></div>
-    <div class="toggle-row" id="plateToggles"></div>
-    <div class="diagram-card">
-      <div class="plate-stage">
-        <svg viewBox="0 0 300 180" class="plate-scene" id="scene-plate-convergent">
-          <rect x="0" y="0" width="300" height="180" fill="#ffd6d6"/>
-          <polygon class="p-left conv-left" points="0,140 150,140 150,110 0,120" fill="#8d5524"/>
-          <polygon class="p-right conv-right" points="150,140 300,140 300,120 150,110" fill="#a5682f"/>
-          <polygon class="conv-peak" points="100,140 150,50 200,140" fill="#6b4a2b" transform-origin="150px 140px"/>
-        </svg>
-        <svg viewBox="0 0 300 180" class="plate-scene" id="scene-plate-divergent">
-          <rect x="0" y="0" width="300" height="180" fill="#cdeefd"/>
-          <rect class="p-left div-left" x="0" y="90" width="140" height="60" fill="#8d5524"/>
-          <rect class="p-right div-right" x="160" y="90" width="140" height="60" fill="#a5682f"/>
-          <rect class="div-gap" x="130" y="90" width="40" height="60" fill="#ff7b00"/>
-        </svg>
-        <svg viewBox="0 0 300 180" class="plate-scene" id="scene-plate-transform">
-          <rect x="0" y="0" width="300" height="180" fill="#e5d4f7"/>
-          <rect class="p-left trans-left" x="0" y="60" width="150" height="50" fill="#8d5524"/>
-          <rect class="p-right trans-right" x="150" y="70" width="150" height="50" fill="#a5682f"/>
-          <text class="trans-bolt" x="150" y="100" font-size="42" text-anchor="middle">⚡</text>
+    <header class="box hero">
+      <div class="scene">
+        <svg viewBox="0 0 720 220" role="img" aria-label="Cartoon car driving along the Great Ocean Road past cliffs and sea stacks">
+          <rect width="720" height="145" fill="#d9ecff"/>
+          <g fill="#fffdf7" stroke="#2b2d42" stroke-width="3">
+            <path d="M75 62 C75 46,98 40,110 50 C122 36,152 40,156 58 C170 60,172 78,156 78 L82 78 C68 78,66 64,75 62Z"/>
+            <path d="M510 52 C510 38,530 34,542 44 C554 30,582 36,584 52 C596 54,598 70,582 70 L516 70 C504 70,502 54,510 52Z"/>
+          </g>
+          <circle cx="640" cy="48" r="24" fill="#ffb703" stroke="#2b2d42" stroke-width="3"/>
+          <rect y="135" width="720" height="85" fill="#3a86ff"/>
+          <g stroke="#fffdf7" stroke-width="3" stroke-linecap="round" fill="none">
+            <path d="M220 156 Q245 148 270 156 T320 156"/><path d="M460 162 Q485 154 510 162 T560 162"/><path d="M610 150 Q635 142 660 150"/>
+          </g>
+          <g stroke="#2b2d42" stroke-width="3" stroke-linejoin="round">
+            <path d="M595 142 L603 94 L621 96 L629 142Z" fill="#f4a261"/><path d="M601 112 L624 114" stroke-width="2.5"/>
+            <path d="M525 146 L535 76 L565 72 L577 146Z" fill="#f4a261"/><path d="M532 98 L569 96" stroke-width="2.5"/><path d="M529 120 L573 118" stroke-width="2.5"/>
+            <path d="M420 150 L433 64 L472 60 L488 150Z" fill="#e9c46a"/><path d="M430 90 L476 87" stroke-width="2.5"/><path d="M426 116 L481 114" stroke-width="2.5"/>
+            <path d="M433 64 Q452 52 472 60 Q458 68 433 64Z" fill="#06a77d"/>
+          </g>
+          <path d="M0 105 L195 118 L345 145 L395 220 L0 220Z" fill="#e9c46a" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M12 142 L185 152 M18 174 L240 182" stroke="#2b2d42" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M0 105 C45 88,120 92,185 112 L195 118 L0 118Z" fill="#06a77d" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M-10 198 C90 184,165 156,265 162 C345 166,395 198,490 224 L375 224 C320 202,275 186,210 188 C135 190,65 210,-10 220Z" fill="#4a4e69" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M15 206 C95 192,165 170,255 174 C315 177,365 195,425 218" stroke="#ffb703" stroke-width="3.5" stroke-dasharray="12 10" stroke-linecap="round" fill="none"/>
+          <g id="car-bob" transform="translate(155,118) rotate(-4)">
+            <rect x="26" y="4" width="52" height="8" rx="4" fill="#ffb703" stroke="#2b2d42" stroke-width="3"/>
+            <path d="M10 34 L22 14 C25 10,30 9,36 9 L82 9 C90 9,95 13,99 20 L112 34 L126 36 C132 37,135 42,135 48 L135 58 C135 62,131 65,126 65 L12 65 C6 65,3 61,3 56 L3 42 C3 37,6 35,10 34Z" fill="#e85d04" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M26 32 L34 16 L58 16 L58 32Z" fill="#d9ecff" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M64 16 L84 16 L95 32 L64 32Z" fill="#d9ecff" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+            <circle cx="43" cy="25" r="5" fill="#ffd166" stroke="#2b2d42" stroke-width="2"/>
+            <circle cx="128" cy="46" r="5" fill="#ffb703" stroke="#2b2d42" stroke-width="2.5"/>
+            <rect x="-4" y="34" width="10" height="22" rx="4" fill="#2b2d42"/>
+            <circle cx="34" cy="65" r="15" fill="#2b2d42"/><circle cx="34" cy="65" r="7" fill="#fef6e4" stroke="#2b2d42" stroke-width="2"/>
+            <circle cx="102" cy="65" r="15" fill="#2b2d42"/><circle cx="102" cy="65" r="7" fill="#fef6e4" stroke="#2b2d42" stroke-width="2"/>
+          </g>
         </svg>
       </div>
-    </div>
-    <div class="sentence-panel" id="plateSentence" style="--accent:#d00000">
-      <span class="tag" id="plateTag">Convergent</span>
-      <p id="plateText">Loading…</p>
-    </div>
+      <div class="titles">
+        <h1><span class="a">ROCK</span><span class="b">ROAD TRIP</span></h1>
+        <p>Crack open Earth's biggest secrets — right from the back seat!</p>
+      </div>
+    </header>
+
+    <!-- Explorer status: level, XP and badges (all real, saved on this device) -->
+    <section class="box status" aria-label="Explorer status">
+      <div class="status-top">
+        <div class="who">
+          <div class="avatar">
+            <svg viewBox="0 0 64 64" width="48" height="48" aria-hidden="true">
+              <circle cx="32" cy="36" r="16" fill="#ffe0bd" stroke="#2b2d42" stroke-width="3"/>
+              <circle cx="26" cy="36" r="2.5" fill="#2b2d42"/><circle cx="38" cy="36" r="2.5" fill="#2b2d42"/>
+              <path d="M27 42 Q32 46 37 42" stroke="#2b2d42" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+              <path d="M12 27 C12 27,32 22,52 27 C55 28,54 31,50 31 L14 31 C10 31,9 28,12 27Z" fill="#06a77d" stroke="#2b2d42" stroke-width="3"/>
+              <path d="M18 26 C18 15,46 15,46 26Z" fill="#06a77d" stroke="#2b2d42" stroke-width="3"/>
+              <circle cx="32" cy="20" r="3" fill="#ffb703" stroke="#2b2d42" stroke-width="2"/>
+            </svg>
+          </div>
+          <div>
+            <div class="lvl" id="lvlName">Explorer Level 1 — Pebble Picker</div>
+            <div class="xp" id="xpText">0 / 30 XP to Level 2</div>
+          </div>
+        </div>
+        <div class="badges" id="badges" role="list" aria-label="Badges"></div>
+      </div>
+      <div class="xpbar" role="progressbar" aria-label="Explorer XP" aria-valuemin="0" aria-valuemax="100" id="xpBar">
+        <div class="xpfill" id="xpFill" style="width:0%">
+          <svg viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M6 20 L4 12 L10 5 L20 6 L25 13 L22 22 L11 23Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/>
+            <circle cx="12" cy="13" r="1.5" fill="#2b2d42"/><circle cx="18" cy="13" r="1.5" fill="#2b2d42"/>
+            <path d="M13 17 Q15 19 17 17" stroke="#2b2d42" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" style="gap:12px" aria-labelledby="missions-h">
+      <div class="section-title">
+        <h2 id="missions-h">Your Missions</h2>
+        <span class="pill">5 offline worlds</span>
+      </div>
+      <div class="missions">
+        <button class="mcard press c-rock" data-go="rockcycle">
+          <div class="row">
+            <div class="ico"><svg viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M10 54 L24 22 L40 22 L54 54Z" fill="#4a4e69" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M24 22 L28 32 L32 25 L36 33 L40 22Z" fill="#e85d04" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M29 18 C25 10,18 12,16 18" stroke="#d00000" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+              <path d="M35 17 C39 9,46 11,48 17" stroke="#ffb703" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+              <circle cx="32" cy="11" r="3.5" fill="#ffb703" stroke="#2b2d42" stroke-width="2"/></svg></div>
+            <span class="pill" data-count="rockcycle">★ 0/4</span>
+          </div>
+          <h3>Rock Cycle</h3>
+          <p>Watch rocks melt, crumble and squish into new rocks!</p>
+          <span class="pill label c-gold done">🏅 Badge earned!</span>
+        </button>
+        <button class="mcard press c-earth" data-go="layers">
+          <div class="row">
+            <div class="ico"><svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="24" fill="#3a86ff" stroke="#2b2d42" stroke-width="3"/>
+              <path d="M14 24 C20 18,28 22,26 30 C24 36,16 34,14 24Z" fill="#06a77d" stroke="#2b2d42" stroke-width="2.5"/>
+              <path d="M32 32 L32 8 A24 24 0 0 1 56 32Z" fill="#e85d04" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M32 32 L32 18 A14 14 0 0 1 46 32Z" fill="#ffb703" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/>
+              <circle cx="32" cy="32" r="6" fill="#d00000" stroke="#2b2d42" stroke-width="2.5"/></svg></div>
+            <span class="pill" data-count="layers">★ 0/4</span>
+          </div>
+          <h3>Inside the Earth</h3>
+          <p>Dig all the way to the super-hot core!</p>
+          <span class="pill label c-gold done">🏅 Badge earned!</span>
+        </button>
+        <button class="mcard press c-time" data-go="time">
+          <div class="row">
+            <div class="ico"><svg viewBox="0 0 64 64" aria-hidden="true">
+              <rect x="16" y="10" width="32" height="6" rx="3" fill="#8338ec" stroke="#2b2d42" stroke-width="3"/>
+              <rect x="16" y="48" width="32" height="6" rx="3" fill="#8338ec" stroke="#2b2d42" stroke-width="3"/>
+              <path d="M20 16 L44 16 L34 32 L44 48 L20 48 L30 32Z" fill="#fef6e4" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M24 46 L40 46 L34 37 L30 37Z" fill="#ffb703"/><path d="M25 20 L39 20 L32 29Z" fill="#ffb703"/></svg></div>
+            <span class="pill" data-count="time">★ 0/5</span>
+          </div>
+          <h3>Time Machine</h3>
+          <p>Zoom back 500 million years to the dinosaurs!</p>
+          <span class="pill label c-gold done">🏅 Badge earned!</span>
+        </button>
+        <button class="mcard press c-plates" data-go="plates">
+          <div class="row">
+            <div class="ico"><svg viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M8 50 L22 20 L34 36 L44 16 L56 50Z" fill="#d00000" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M18 28 L22 20 L27 27 L23 29Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M39 25 L44 16 L49 25 L44 27Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M12 56 L26 56 M22 52 L26 56 L22 60 M52 56 L38 56 M42 52 L38 56 L42 60" stroke="#2b2d42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+            <span class="pill" data-count="plates">★ 0/3</span>
+          </div>
+          <h3>Plate Boundaries</h3>
+          <p>Smash continents together and make mountains!</p>
+          <span class="pill label c-gold done">🏅 Badge earned!</span>
+        </button>
+        <button class="mcard press c-places wide" data-go="places">
+          <div class="row head">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="ico"><svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M10 16 L24 12 L40 18 L54 12 L54 48 L40 54 L24 48 L10 52Z" fill="#fef6e4" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M24 12 L24 48 M40 18 L40 54" stroke="#2b2d42" stroke-width="2.5"/>
+                <path d="M16 36 C24 28,34 38,48 26" stroke="#e85d04" stroke-width="3.5" stroke-dasharray="5 4" stroke-linecap="round" fill="none"/>
+                <circle cx="48" cy="24" r="5" fill="#d00000" stroke="#2b2d42" stroke-width="2.5"/></svg></div>
+              <div><h3>Places We'll See</h3><p>Spot every stop and collect gold stamps!</p></div>
+            </div>
+            <span class="pill" data-count="places">★ 0/4</span>
+          </div>
+          <div class="minimap" id="miniMap"></div>
+          <span class="pill label c-gold done">🏅 Badge earned!</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="box fact" aria-labelledby="fact-h">
+      <div class="row">
+        <svg class="rocky" viewBox="0 0 96 96" role="img" aria-label="Rocky, the cartoon rock with googly eyes">
+          <path d="M16 74 L10 46 L24 20 L54 14 L80 28 L86 58 L72 80 L30 82Z" fill="#8d99ae" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M24 20 L54 14 L48 32 L26 30Z" fill="#bfc8d6" stroke="#2b2d42" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="36" cy="46" r="11" fill="#fffdf7" stroke="#2b2d42" stroke-width="3"/>
+          <circle cx="60" cy="44" r="12" fill="#fffdf7" stroke="#2b2d42" stroke-width="3"/>
+          <g id="rocky-eyes"><circle cx="39" cy="48" r="5" fill="#2b2d42"/><circle cx="57" cy="41" r="5.5" fill="#2b2d42"/>
+          <circle cx="41" cy="46" r="1.5" fill="#fffdf7"/><circle cx="59" cy="39" r="1.5" fill="#fffdf7"/></g>
+          <path d="M36 62 Q48 72 60 60" stroke="#2b2d42" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+          <circle cx="14" cy="82" r="4" fill="#e9c46a" stroke="#2b2d42" stroke-width="2"/>
+        </svg>
+        <div class="bubble">
+          <h2 id="fact-h">Rock Fact of the Drive</h2>
+          <p id="factText"></p>
+        </div>
+      </div>
+      <footer>
+        <span class="muted" style="font:700 15px var(--display)">Offline &amp; ready for the highway</span>
+        <button class="btn c-gold press" id="nextFact" type="button">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2 L14.5 9.5 L22 12 L14.5 14.5 L12 22 L9.5 14.5 L2 12 L9.5 9.5Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2" stroke-linejoin="round"/></svg>
+          Tell me another!
+        </button>
+      </footer>
+    </section>
+
+    <button class="reset" id="resetBtn" type="button">Start a new trip (clear stamps &amp; badges)</button>
   </section>
 
-  <!-- ============ PLACES WE'LL SEE ============ -->
-  <section id="places" hidden>
-    <div class="tool-header"><div class="pill places">🗺️</div><h2>Places We'll See</h2></div>
-    <div id="placesList"></div>
+  <!-- ===================================================== ROCK CYCLE -->
+  <section id="rockcycle" class="screen" hidden>
+    <header class="box mhead c-rock">
+      <button class="btn c-surface press" data-go="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#2b2d42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
+      <h1>Rock Cycle</h1>
+      <span class="pill" data-count="rockcycle">★ 0/4</span>
+    </header>
+
+    <section class="box rc-card" aria-label="Rock cycle diagram">
+      <svg viewBox="0 0 600 460" role="img" aria-label="Rock cycle: igneous rock weathers into sedimentary, gets squeezed into metamorphic, melts and cools back into igneous">
+        <circle cx="300" cy="238" r="165" fill="none" stroke="#f3e6cc" stroke-width="18"/>
+        <circle cx="300" cy="238" r="165" fill="none" stroke="#e85d04" stroke-width="3" stroke-dasharray="10 10"/>
+        <g stroke="#2b2d42" stroke-width="4.5" stroke-linecap="round" fill="none">
+          <path d="M375 88 C450 118,488 185,476 260"/><path d="M398 386 C335 415,265 415,202 386"/><path d="M124 260 C112 185,150 118,225 88"/>
+        </g>
+        <g fill="#2b2d42"><polygon points="476,272 465,253 487,255"/><polygon points="192,380 212,377 205,397"/><polygon points="236,83 221,100 215,80"/></g>
+        <g font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="16" fill="#fff">
+          <g transform="translate(105,108)"><rect width="106" height="34" rx="17" fill="#e85d04" stroke="#2b2d42" stroke-width="2.5"/><path d="M14 25 L20 11 L26 11 L32 25Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="1.8"/><circle cx="23" cy="8" r="2.5" fill="#ffb703"/><text x="40" y="23">Cools</text></g>
+          <g transform="translate(388,108)"><rect width="128" height="34" rx="17" fill="#3a86ff" stroke="#2b2d42" stroke-width="2.5"/><path d="M14 20 C14 15,20 14,23 16 C25 12,32 13,32 18 C35 18,35 23,31 23 L16 23 C13 23,12 20,14 20Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="1.6"/><text x="42" y="23">Weathers</text></g>
+          <g transform="translate(232,396)"><rect width="136" height="34" rx="17" fill="#8338ec" stroke="#2b2d42" stroke-width="2.5"/><path d="M22 25 C17 25,16 19,20 15 C20 12,23 9,25 8 C26 12,29 14,29 19 C29 23,26 25,22 25Z" fill="#ffb703" stroke="#2b2d42" stroke-width="1.6"/><text x="38" y="23">Squeezes</text></g>
+          <g transform="translate(52,212)"><rect width="108" height="34" rx="17" fill="#d00000" stroke="#2b2d42" stroke-width="2.5"/><rect x="19" y="7" width="6" height="14" rx="3" fill="#fffdf7" stroke="#2b2d42" stroke-width="1.6"/><circle cx="22" cy="23" r="4.5" fill="#ffb703" stroke="#2b2d42" stroke-width="1.6"/><text x="36" y="23">Melts</text></g>
+        </g>
+
+        <g class="rc-char" data-rock="igneous" role="button" tabindex="0" aria-label="Show igneous rock" transform="translate(232,8)">
+          <rect class="frame" x="4" y="4" width="128" height="106" rx="22" fill="#e85d04" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M36 66 L30 42 L48 20 L84 18 L102 42 L94 66Z" fill="#4a4e69" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M48 22 L58 38 L50 52 M82 20 L74 36 L86 48" stroke="#ffb703" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+          <circle cx="56" cy="46" r="4.5" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/><circle cx="76" cy="46" r="4.5" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/>
+          <circle cx="57" cy="46" r="2" fill="#2b2d42"/><circle cx="77" cy="46" r="2" fill="#2b2d42"/>
+          <path d="M60 56 Q66 61 72 56" stroke="#fffdf7" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <text x="68" y="94" text-anchor="middle" fill="#fff" font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="20">Igneous</text>
+        </g>
+        <g class="rc-char" data-rock="sedimentary" role="button" tabindex="0" aria-label="Show sedimentary rock" transform="translate(418,272)">
+          <rect class="frame" x="4" y="4" width="144" height="106" rx="22" fill="#ffb703" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M38 66 L44 22 L104 22 L110 66Z" fill="#f4a261" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M42 36 L106 36" stroke="#2b2d42" stroke-width="2.5"/><path d="M40 50 L108 50" stroke="#e85d04" stroke-width="4"/>
+          <circle cx="64" cy="42" r="4.5" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/><circle cx="86" cy="42" r="4.5" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/>
+          <circle cx="65" cy="42" r="2" fill="#2b2d42"/><circle cx="87" cy="42" r="2" fill="#2b2d42"/>
+          <path d="M68 56 Q75 61 82 56" stroke="#2b2d42" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <text x="76" y="94" text-anchor="middle" fill="#2b2d42" font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="20">Sedimentary</text>
+        </g>
+        <g class="rc-char" data-rock="metamorphic" role="button" tabindex="0" aria-label="Show metamorphic rock" transform="translate(30,272)">
+          <rect class="frame" x="4" y="4" width="150" height="106" rx="22" fill="#8338ec" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M42 66 L38 38 L58 18 L98 20 L114 42 L106 66Z" fill="#b9a3e8" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M44 42 Q64 32 82 44 T108 40" stroke="#5214a8" stroke-width="3" fill="none"/>
+          <polygon points="56,24 62,15 68,24 62,30" fill="#ffb703" stroke="#2b2d42" stroke-width="2"/>
+          <polygon points="94,30 100,22 106,30 100,36" fill="#06a77d" stroke="#2b2d42" stroke-width="2"/>
+          <circle cx="65" cy="48" r="4.5" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/><circle cx="87" cy="48" r="4.5" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/>
+          <circle cx="66" cy="48" r="2" fill="#2b2d42"/><circle cx="88" cy="48" r="2" fill="#2b2d42"/>
+          <path d="M70 58 Q76 62 82 58" stroke="#2b2d42" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <text x="79" y="94" text-anchor="middle" fill="#fff" font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="20">Metamorphic</text>
+        </g>
+
+        <!-- centre rock: four "looks" that cross-fade as the slider moves -->
+        <g transform="translate(230,174)">
+          <circle cx="70" cy="64" r="64" fill="#fef6e4" stroke="#2b2d42" stroke-width="3"/>
+          <circle id="rcGlow" cx="70" cy="64" r="62" fill="#e85d04" fill-opacity=".2"/>
+          <g class="rc-look" data-anchor="0">
+            <path d="M26 92 L18 56 L38 24 L86 20 L118 46 L112 90 L66 98Z" fill="#8d99ae" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M38 24 L86 20 L78 38 L44 40Z" fill="#bfc8d6"/>
+          </g>
+          <g class="rc-look" data-anchor="44">
+            <path d="M26 92 L18 56 L38 24 L86 20 L118 46 L112 90 L66 98Z" fill="#f4a261" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M24 44 L114 40" stroke="#2b2d42" stroke-width="3"/><path d="M20 70 L115 67" stroke="#e85d04" stroke-width="5"/><path d="M25 84 L111 82" stroke="#ffb703" stroke-width="4"/>
+          </g>
+          <g class="rc-look" data-anchor="68.5">
+            <path d="M26 92 L18 56 L38 24 L86 20 L118 46 L112 90 L66 98Z" fill="#b9a3e8" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M22 76 Q48 62 72 80 T116 74" stroke="#5214a8" stroke-width="4" fill="none"/>
+            <polygon points="46,28 54,14 62,28 54,36" fill="#ffb703" stroke="#2b2d42" stroke-width="2.5"/>
+            <polygon points="90,34 98,20 106,34 98,42" fill="#06a77d" stroke="#2b2d42" stroke-width="2.5"/>
+          </g>
+          <g class="rc-look" data-anchor="100">
+            <path d="M26 92 L18 56 L38 24 L86 20 L118 46 L112 90 L66 98Z" fill="#ff7b00" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M44 26 L58 50 L46 72 M86 26 L74 52 L92 74 M58 50 L74 52" stroke="#ffd60a" stroke-width="5" stroke-linecap="round" fill="none"/>
+            <circle cx="36" cy="16" r="5" fill="#ffb703" stroke="#2b2d42" stroke-width="2"/><circle cx="104" cy="20" r="4" fill="#e85d04" stroke="#2b2d42" stroke-width="2"/>
+          </g>
+          <circle cx="54" cy="58" r="7.5" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.5"/><circle cx="84" cy="58" r="7.5" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.5"/>
+          <circle cx="56" cy="58" r="3.5" fill="#2b2d42"/><circle cx="86" cy="58" r="3.5" fill="#2b2d42"/>
+          <path id="rcMouth" d="M58 76 Q69 84 80 76" stroke="#2b2d42" stroke-width="3" stroke-linecap="round" fill="none"/>
+        </g>
+      </svg>
+
+      <div class="gauge inset">
+        <div class="top">
+          <span class="pill label" id="rcStage">Solid &amp; Cool</span>
+          <span class="pill" id="rcWhere">Surface · ~20°C</span>
+        </div>
+        <label for="rcSlider" class="sr-only">Heat and pressure</label>
+        <input type="range" id="rcSlider" class="heat" min="0" max="100" value="8">
+        <div class="ends"><span>🌋 Solid &amp; Cool</span><span style="color:var(--plates)">Melting 🔥</span></div>
+      </div>
+    </section>
+
+    <section class="box explain" aria-labelledby="rc-h">
+      <h2 id="rc-h">What's happening</h2>
+      <p id="rcText"></p>
+      <div class="inset trip-spot" id="rcSpot" hidden>
+        <div class="pin"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 C8 2,5 5,5 9 C5 15,12 22,12 22 C12 22,19 15,19 9 C19 5,16 2,12 2Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/><circle cx="12" cy="9" r="2.5" fill="#e85d04"/></svg></div>
+        <p id="rcSpotText"></p>
+      </div>
+      <div><button class="btn c-gold press" id="rcSpotBtn" type="button">📍 Where can I see this on our trip?</button></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== LAYERS -->
+  <section id="layers" class="screen" hidden>
+    <header class="box mhead c-earth">
+      <button class="btn c-surface press" data-go="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#2b2d42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
+      <h1>Inside the Earth</h1>
+      <span class="pill" data-count="layers">★ 0/4</span>
+    </header>
+
+    <section class="layers-grid">
+      <div class="box">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <h2 class="small">Tap a layer to dig!</h2>
+          <span class="pill">6,371 km to the centre</span>
+        </div>
+        <svg viewBox="0 0 380 390" id="layersSvg" role="img" aria-label="Cut-away Earth showing the crust, mantle, outer core and inner core, with a drill-car digging down">
+          <circle class="layer-shape" data-layer="crust" cx="190" cy="215" r="162" stroke="#2b2d42" stroke-width="3.5"/>
+          <g class="layer-shape" data-layer="crust" fill="#3a86ff" stroke="#2b2d42" stroke-width="2">
+            <path d="M40 180 C46 160,58 150,64 160 C62 178,52 196,40 180Z"/>
+            <path d="M318 250 C330 240,342 250,336 268 C328 280,316 268,318 250Z"/>
+            <path d="M120 362 C140 356,160 362,150 370 C138 374,124 372,120 362Z"/>
+          </g>
+          <circle class="layer-shape" data-layer="mantle" cx="190" cy="215" r="140" stroke="#2b2d42" stroke-width="3.5"/>
+          <circle class="layer-shape" data-layer="outer-core" cx="190" cy="215" r="88" stroke="#2b2d42" stroke-width="3.5"/>
+          <circle class="layer-shape" data-layer="inner-core" cx="190" cy="215" r="42" stroke="#2b2d42" stroke-width="3.5"/>
+          <circle cx="182" cy="207" r="14" fill="#ff7b00" opacity=".7" pointer-events="none"/>
+          <rect x="172" y="45" width="36" height="175" rx="8" fill="#2b2d42" opacity=".22" pointer-events="none"/>
+          <line x1="190" y1="50" x2="190" y2="215" stroke="#fffdf7" stroke-width="3" stroke-dasharray="6 6" pointer-events="none"/>
+          <g font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="14" fill="#2b2d42">
+            <g class="layer-shape" data-layer="crust" style="stroke:none"><rect x="292" y="84" width="76" height="26" rx="13" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/><text x="330" y="102" text-anchor="middle">Crust</text></g>
+            <g class="layer-shape" data-layer="mantle" style="stroke:none"><rect x="296" y="146" width="78" height="26" rx="13" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/><text x="335" y="164" text-anchor="middle">Mantle</text></g>
+            <g class="layer-shape" data-layer="outer-core" style="stroke:none"><rect x="266" y="254" width="96" height="26" rx="13" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/><text x="314" y="272" text-anchor="middle">Outer Core</text></g>
+            <g class="layer-shape" data-layer="inner-core" style="stroke:none"><rect x="218" y="316" width="96" height="26" rx="13" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/><text x="266" y="334" text-anchor="middle">Inner Core</text></g>
+          </g>
+          <g id="drill" transform="translate(158,10)" pointer-events="none">
+            <rect x="12" y="4" width="40" height="34" rx="10" fill="#3a86ff" stroke="#2b2d42" stroke-width="3"/>
+            <rect x="18" y="20" width="28" height="12" rx="4" fill="#d9ecff" stroke="#2b2d42" stroke-width="2"/>
+            <rect x="4" y="8" width="8" height="14" rx="3" fill="#2b2d42"/><rect x="52" y="8" width="8" height="14" rx="3" fill="#2b2d42"/>
+            <g id="drill-bit"><polygon points="16,38 48,38 32,66" fill="#ffb703" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+            <line x1="21" y1="46" x2="43" y2="46" stroke="#2b2d42" stroke-width="2.5"/><line x1="26" y1="54" x2="38" y2="54" stroke="#2b2d42" stroke-width="2.5"/></g>
+          </g>
+        </svg>
+      </div>
+
+      <aside class="box side" aria-live="polite">
+        <span class="pill label" id="layerBadge">Layer 1 of 4</span>
+        <h2 id="layerName">The Crust</h2>
+        <div class="inset">
+          <div class="kicker muted">How deep?</div>
+          <p id="layerDepth"></p>
+        </div>
+        <div class="inset thermo">
+          <div class="ic"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+            <rect x="13" y="4" width="6" height="16" rx="3" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.2"/>
+            <circle cx="16" cy="23" r="5.5" fill="#d00000" stroke="#2b2d42" stroke-width="2.2"/>
+            <rect id="thermoFill" x="14.5" y="15" width="3" height="6" fill="#d00000"/></svg></div>
+          <div><div class="kicker muted">How hot?</div><div id="layer-temp"></div></div>
+        </div>
+        <div class="wow">
+          <div class="kicker" style="color:var(--ink)">Wow fact!</div>
+          <p id="layerFact"></p>
+        </div>
+      </aside>
+    </section>
+
+    <section class="layer-btns" id="layerBtns" aria-label="Choose a layer"></section>
+  </section>
+
+  <!-- ===================================================== TIME -->
+  <section id="time" class="screen" hidden>
+    <header class="box mhead c-time">
+      <button class="btn c-surface press" data-go="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#2b2d42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
+      <h1>Time Machine</h1>
+      <span class="pill" data-count="time">★ 0/5</span>
+    </header>
+
+    <section class="box era" aria-live="polite">
+      <div class="scene" id="eraScene">
+        <svg data-era="0" viewBox="0 0 680 260" role="img" aria-label="Magma cooling into sparkly granite deep underground">
+          <rect width="680" height="260" fill="#5214a8"/>
+          <path d="M0 70 Q180 45 360 72 T680 58 L680 260 L0 260Z" fill="#4a4e69" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M120 260 C140 140,240 105,340 110 C440 105,540 140,560 260Z" fill="#e85d04" stroke="#2b2d42" stroke-width="3.5"/>
+          <path d="M180 260 C200 175,270 145,340 150 C410 145,480 175,500 260Z" fill="#f4a261" stroke="#2b2d42" stroke-width="3"/>
+          <polygon points="260,210 280,165 305,210 292,238 270,238" fill="#ffb703" stroke="#2b2d42" stroke-width="3"/>
+          <polygon points="340,195 362,150 388,195 375,228 352,228" fill="#fffdf7" stroke="#2b2d42" stroke-width="3"/>
+          <polygon points="415,218 432,182 452,218 442,242 424,242" fill="#d9ecff" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M230 140 L234 150 L244 154 L234 158 L230 168 L226 158 L216 154 L226 150Z" fill="#ffb703"/>
+          <path d="M450 130 L454 140 L464 144 L454 148 L450 158 L446 148 L436 144 L446 140Z" fill="#fffdf7"/>
+          <text x="24" y="44" fill="#fffdf7" font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="18">Deep underground…</text>
+        </svg>
+        <svg data-era="1" viewBox="0 0 680 260" role="img" aria-label="Rivers washing sand into a huge basin" hidden>
+          <rect width="680" height="140" fill="#ffe1cc"/>
+          <circle cx="570" cy="56" r="28" fill="#ffb703" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M0 145 L95 75 L185 145 L265 90 L360 145Z" fill="#9d3c00" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+          <rect y="145" width="680" height="115" fill="#f4a261" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M0 185 Q180 175 360 188 T680 180" stroke="#2b2d42" stroke-width="2.5" fill="none"/>
+          <path d="M0 220 Q200 210 420 224 T680 216" stroke="#e85d04" stroke-width="4" fill="none"/>
+          <path d="M160 118 C220 138,290 132,360 155 C420 175,490 165,560 190" stroke="#3a86ff" stroke-width="14" stroke-linecap="round" fill="none"/>
+          <path d="M160 118 C220 138,290 132,360 155 C420 175,490 165,560 190" stroke="#d9ecff" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/>
+        </svg>
+        <svg data-era="2" viewBox="0 0 680 260" role="img" aria-label="A small polar dinosaur in a misty fern forest" hidden>
+          <rect width="680" height="175" fill="#d9ecff"/>
+          <path d="M0 175 L140 105 L280 165 L450 95 L680 175Z" fill="#8d99ae" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M120 130 L140 105 L160 125Z M425 118 L450 95 L476 116Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/>
+          <rect y="175" width="680" height="85" fill="#06a77d" stroke="#2b2d42" stroke-width="3"/>
+          <g stroke="#2b2d42" stroke-width="2.5">
+            <rect x="92" y="118" width="12" height="62" fill="#9d3c00"/>
+            <path d="M98 122 C68 102,52 118,60 130 C74 122,86 122,98 122Z" fill="#06a77d"/>
+            <path d="M98 122 C128 102,144 118,136 130 C122 122,110 122,98 122Z" fill="#06a77d"/>
+            <rect x="560" y="128" width="12" height="52" fill="#9d3c00"/>
+            <path d="M566 132 C536 112,520 128,528 140 C542 132,554 132,566 132Z" fill="#06a77d"/>
+            <path d="M566 132 C596 112,612 128,604 140 C590 132,578 132,566 132Z" fill="#06a77d"/>
+          </g>
+          <g transform="translate(270,115)">
+            <path d="M10 68 C-35 72,-65 55,-75 42 C-50 48,-20 52,15 54Z" fill="#8338ec" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+            <ellipse cx="42" cy="56" rx="34" ry="22" fill="#8338ec" stroke="#2b2d42" stroke-width="3"/>
+            <path d="M62 44 C72 22,88 12,102 18 C114 22,112 36,98 38 C86 40,80 48,74 56Z" fill="#8338ec" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+            <circle cx="94" cy="25" r="6" fill="#fffdf7" stroke="#2b2d42" stroke-width="2"/><circle cx="95" cy="25" r="2.8" fill="#2b2d42"/>
+            <rect x="26" y="72" width="10" height="22" rx="4" fill="#8338ec" stroke="#2b2d42" stroke-width="2.5"/>
+            <rect x="48" y="72" width="10" height="22" rx="4" fill="#8338ec" stroke="#2b2d42" stroke-width="2.5"/>
+          </g>
+          <g fill="#fffdf7" stroke="#2b2d42" stroke-width="1.5"><circle cx="210" cy="40" r="4"/><circle cx="330" cy="62" r="3"/><circle cx="520" cy="44" r="4"/><circle cx="620" cy="80" r="3"/></g>
+        </svg>
+        <svg data-era="3" viewBox="0 0 680 260" role="img" aria-label="Australia drifting north away from Antarctica" hidden>
+          <rect width="680" height="260" fill="#3a86ff"/>
+          <g stroke="#fffdf7" stroke-width="3" stroke-linecap="round" fill="none"><path d="M40 70 Q70 60 100 70 T160 70"/><path d="M510 85 Q540 75 570 85 T630 85"/><path d="M80 170 Q110 160 140 170"/></g>
+          <path d="M120 260 C160 205,250 198,340 206 C430 198,520 205,560 260Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="3.5"/>
+          <text x="340" y="244" text-anchor="middle" fill="#4a4e69" font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="18">Antarctica</text>
+          <g transform="translate(230,38)">
+            <path d="M22 64 L44 26 L98 16 L154 34 L198 22 L212 64 L182 104 L124 96 L72 110 L26 92Z" fill="#e85d04" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+            <circle cx="150" cy="76" r="6" fill="#ffb703" stroke="#2b2d42" stroke-width="2"/>
+            <text x="112" y="68" text-anchor="middle" fill="#fff" font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="18">Australia</text>
+          </g>
+          <path d="M340 192 L340 160 M328 172 L340 158 L352 172" stroke="#ffb703" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
+        <svg data-era="4" viewBox="0 0 680 260" role="img" aria-label="Our car driving along the Great Ocean Road today" hidden>
+          <rect width="680" height="160" fill="#d9ecff"/>
+          <circle cx="590" cy="54" r="24" fill="#ffb703" stroke="#2b2d42" stroke-width="3"/>
+          <rect y="150" width="680" height="110" fill="#3a86ff"/>
+          <path d="M440 162 L452 84 L488 80 L504 162Z" fill="#e9c46a" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M535 162 L545 100 L574 96 L586 162Z" fill="#f4a261" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M0 120 L240 140 L340 260 L0 260Z" fill="#e9c46a" stroke="#2b2d42" stroke-width="3"/>
+          <path d="M0 205 C110 192,200 185,315 260 L220 260 C150 220,80 218,0 225Z" fill="#4a4e69" stroke="#2b2d42" stroke-width="3"/>
+          <g transform="translate(115,148)">
+            <rect x="14" y="12" width="76" height="34" rx="10" fill="#e85d04" stroke="#2b2d42" stroke-width="3"/>
+            <rect x="26" y="18" width="22" height="12" rx="3" fill="#d9ecff" stroke="#2b2d42" stroke-width="2"/>
+            <rect x="54" y="18" width="24" height="12" rx="3" fill="#d9ecff" stroke="#2b2d42" stroke-width="2"/>
+            <circle cx="32" cy="48" r="11" fill="#2b2d42"/><circle cx="32" cy="48" r="4.5" fill="#fef6e4"/>
+            <circle cx="72" cy="48" r="11" fill="#2b2d42"/><circle cx="72" cy="48" r="4.5" fill="#fef6e4"/>
+          </g>
+        </svg>
+        <div class="emoji-scene" id="eraEmoji" hidden></div>
+      </div>
+      <div class="cap">
+        <div class="row">
+          <h2 id="eraTitle"></h2>
+          <span class="pill c-time" id="eraYears" style="color:#fff"></span>
+        </div>
+        <div class="kicker">What was happening</div>
+        <p id="eraText"></p>
+      </div>
+    </section>
+
+    <section class="box road-card" aria-label="Time road">
+      <div class="ends"><span class="pill label">Oldest</span><span class="muted">Slide the car or tap a sign!</span><span class="pill label c-gold">Today</span></div>
+      <div class="road">
+        <div class="track"><i></i></div>
+        <div id="time-car">
+          <svg viewBox="0 0 64 42" aria-hidden="true">
+            <path d="M8 22 L16 8 L44 8 L54 22 L58 24 L58 32 L6 32 L6 24Z" fill="#e85d04" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+            <rect x="18" y="12" width="11" height="9" rx="2" fill="#d9ecff" stroke="#2b2d42" stroke-width="2"/>
+            <rect x="33" y="12" width="12" height="9" rx="2" fill="#d9ecff" stroke="#2b2d42" stroke-width="2"/>
+            <circle cx="18" cy="33" r="7" fill="#2b2d42"/><circle cx="18" cy="33" r="2.8" fill="#fef6e4"/>
+            <circle cx="46" cy="33" r="7" fill="#2b2d42"/><circle cx="46" cy="33" r="2.8" fill="#fef6e4"/>
+          </svg>
+        </div>
+        <input type="range" id="timeSlider" min="0" max="4" step="1" value="4" aria-label="Time road, from oldest to today">
+      </div>
+      <div class="signs" id="timeSigns"></div>
+    </section>
+  </section>
+
+  <!-- ===================================================== PLATES -->
+  <section id="plates" class="screen" hidden>
+    <header class="box mhead c-plates">
+      <button class="btn c-surface press" data-go="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#2b2d42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
+      <h1>Plate Boundaries</h1>
+      <span class="pill" data-count="plates">★ 0/3</span>
+    </header>
+
+    <nav class="tabs3" id="plateTabs" aria-label="Plate boundary types"></nav>
+
+    <section class="box xsec">
+      <div class="scene anim" id="plateScene">
+        <svg data-plate="convergent" viewBox="0 0 680 280" role="img" aria-label="Two plates crashing together and pushing up mountains">
+          <rect width="680" height="175" fill="#d9ecff"/>
+          <path d="M90 56 C90 42,112 38,122 48 C134 36,158 42,160 56 C170 58,170 72,156 72 L96 72 C84 72,82 58,90 56Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.5"/>
+          <rect y="185" width="680" height="95" fill="#e85d04" stroke="#2b2d42" stroke-width="3"/>
+          <g class="pushL"><path d="M0 135 L250 135 L315 195 L0 195Z" fill="#f4a261" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M0 135 L250 135 L245 152 L0 152Z" fill="#06a77d" stroke="#2b2d42" stroke-width="3"/>
+            <path d="M75 170 L165 170 L165 158 L195 176 L165 194 L165 182 L75 182Z" fill="#d00000" stroke="#2b2d42" stroke-width="2.5"/></g>
+          <g class="pushR"><path d="M680 135 L430 135 L365 195 L680 195Z" fill="#f4a261" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M680 135 L430 135 L435 152 L680 152Z" fill="#06a77d" stroke="#2b2d42" stroke-width="3"/>
+            <path d="M605 170 L515 170 L515 158 L485 176 L515 194 L515 182 L605 182Z" fill="#d00000" stroke="#2b2d42" stroke-width="2.5"/></g>
+          <g class="rise"><path d="M225 145 L285 68 L335 112 L385 48 L455 145Z" fill="#8d99ae" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M266 93 L285 68 L304 92 L285 98Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M360 80 L385 48 L412 82 L385 88Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/></g>
+          <path d="M340 148 L348 164 L365 162 L352 175 L360 190 L342 182 L328 192 L332 175 L318 165 L335 163Z" fill="#ffb703" stroke="#2b2d42" stroke-width="2.5"/>
+        </svg>
+        <svg data-plate="divergent" viewBox="0 0 680 280" role="img" aria-label="Two plates pulling apart with magma rising between them" hidden>
+          <rect width="680" height="145" fill="#d9ecff"/>
+          <rect y="105" width="680" height="65" fill="#3a86ff" stroke="#2b2d42" stroke-width="3"/>
+          <g stroke="#fffdf7" stroke-width="3" stroke-linecap="round" fill="none"><path d="M120 124 Q150 116 180 124 T240 124"/><path d="M440 124 Q470 116 500 124 T560 124"/></g>
+          <rect y="185" width="680" height="95" fill="#e85d04" stroke="#2b2d42" stroke-width="3"/>
+          <g class="plume"><path d="M275 280 L300 175 L320 145 L360 145 L380 175 L405 280Z" fill="#ffb703" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M340 235 L340 165 M325 182 L340 162 L355 182" stroke="#d00000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+          <g class="pullL"><path d="M0 145 L285 145 L270 205 L0 205Z" fill="#f4a261" stroke="#2b2d42" stroke-width="3.5"/>
+            <path d="M0 145 L285 145 L282 162 L0 162Z" fill="#06a77d" stroke="#2b2d42" stroke-width="3"/>
+            <path d="M210 174 L120 174 L120 162 L90 180 L120 198 L120 186 L210 186Z" fill="#ffb703" stroke="#2b2d42" stroke-width="2.5"/></g>
+          <g class="pullR"><path d="M680 145 L395 145 L410 205 L680 205Z" fill="#f4a261" stroke="#2b2d42" stroke-width="3.5"/>
+            <path d="M680 145 L395 145 L398 162 L680 162Z" fill="#06a77d" stroke="#2b2d42" stroke-width="3"/>
+            <path d="M470 174 L560 174 L560 162 L590 180 L560 198 L560 186 L470 186Z" fill="#ffb703" stroke="#2b2d42" stroke-width="2.5"/></g>
+        </svg>
+        <svg data-plate="transform" viewBox="0 0 680 280" role="img" aria-label="Two plates sliding past each other along a zigzag crack" hidden>
+          <rect width="680" height="280" fill="#fef6e4"/>
+          <g class="slideU"><path d="M40 36 L345 36 L325 96 L360 146 L320 202 L345 244 L40 244Z" fill="#06a77d" stroke="#2b2d42" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M180 190 L180 100 L165 100 L190 68 L215 100 L200 100 L200 190Z" fill="#ffb703" stroke="#2b2d42" stroke-width="2.5"/></g>
+          <g class="slideD"><path d="M640 36 L365 36 L345 96 L380 146 L340 202 L365 244 L640 244Z" fill="#f4a261" stroke="#2b2d42" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M480 90 L480 180 L465 180 L490 212 L515 180 L500 180 L500 90Z" fill="#ffb703" stroke="#2b2d42" stroke-width="2.5"/></g>
+          <path d="M355 36 L335 96 L370 146 L330 202 L355 244" fill="none" stroke="#d00000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle class="ring" cx="350" cy="146" r="40" fill="none" stroke="#d00000" stroke-width="4" stroke-dasharray="9 7"/>
+          <circle cx="350" cy="146" r="22" fill="none" stroke="#ffb703" stroke-width="4" stroke-dasharray="7 6"/>
+        </svg>
+      </div>
+      <div class="cap">
+        <div>
+          <h2 id="plateTitle"></h2>
+          <p id="plateText"></p>
+        </div>
+        <span class="pill c-plates" id="plateMotion" style="color:#fff"></span>
+      </div>
+    </section>
+
+    <section class="two">
+      <article class="box">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <span class="pill c-places-d" style="padding:6px">🌏</span><h3>Real-world example</h3>
+          </div>
+          <div id="example-place"></div>
+          <p id="exampleText" style="margin-top:6px"></p>
+        </div>
+      </article>
+      <article class="box" id="shakeCard">
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+            <h3>Shake meter</h3><span class="pill c-plates" id="quakeLevel" style="color:#fff"></span>
+          </div>
+          <div class="inset">
+            <div class="meter" id="meter" role="meter" aria-label="Earthquake strength" aria-valuemin="1" aria-valuemax="5">
+              <i style="height:30%"></i><i style="height:45%"></i><i style="height:62%"></i><i style="height:80%"></i><i style="height:100%"></i>
+            </div>
+            <p id="quakeDesc" style="margin-top:8px"></p>
+          </div>
+        </div>
+        <button class="btn c-gold press" id="quakeBtn" type="button">⚡ Test quake!</button>
+      </article>
+    </section>
+  </section>
+
+  <!-- ===================================================== PLACES -->
+  <section id="places" class="screen" hidden>
+    <header class="box mhead c-places">
+      <button class="btn c-surface press" data-go="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#2b2d42" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
+      <h1>Places We'll See</h1>
+      <span class="pill" data-count="places">★ 0/4</span>
+    </header>
+
+    <section class="box map" aria-label="Trip map">
+      <div class="scene">
+        <svg viewBox="0 0 720 265" id="tripMap" role="img" aria-label="Road trip map from Victoria to South Australia">
+          <rect width="720" height="265" fill="#3a86ff"/>
+          <g stroke="#fffdf7" stroke-width="3" stroke-linecap="round" fill="none"><path d="M40 238 Q70 228 100 238 T160 238"/><path d="M450 236 Q480 226 510 236 T570 236"/></g>
+          <path d="M0 0 L720 0 L720 175 C640 165,585 200,515 190 C445 180,385 152,325 148 C275 145,225 130,175 155 C135 175,95 160,50 138 L0 130Z" fill="#fef6e4" stroke="#2b2d42" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M42 184 C65 172,118 174,134 190 C142 204,115 218,76 216 C42 214,28 198,42 184Z" fill="#e9c46a" stroke="#2b2d42" stroke-width="3"/>
+          <line x1="365" y1="0" x2="365" y2="150" stroke="#2b2d42" stroke-width="2.5" stroke-dasharray="6 6"/>
+          <g fill="#4a4e69" font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="14">
+            <text x="348" y="28" text-anchor="end">SA</text><text x="382" y="28">VIC</text>
+          </g>
+          <g id="mapLayer"></g>
+        </svg>
+      </div>
+      <p>Tap <b>Spot it!</b> as you pass each landmark to collect all the gold travel stamps!</p>
+    </section>
+
+    <section class="stamps" id="stampList" aria-label="Trip stops"></section>
   </section>
 
 </main>
 
-<nav class="tabbar">
-  <button data-go="rockcycle"><span class="ic">🪨</span>Rocks</button>
-  <button data-go="layers"><span class="ic">🌍</span>Earth</button>
-  <button data-go="time"><span class="ic">⏳</span>Time</button>
-  <button data-go="plates"><span class="ic">🌋</span>Plates</button>
-  <button data-go="places"><span class="ic">🗺️</span>Places</button>
+<nav class="tabbar" aria-label="Sections">
+  <div class="in">
+    <button data-go="home" type="button"><span class="ic">🏠</span>Home</button>
+    <button data-go="rockcycle" type="button"><span class="ic">🪨</span>Rocks</button>
+    <button data-go="layers" type="button"><span class="ic">🌍</span>Earth</button>
+    <button data-go="time" type="button"><span class="ic">⏳</span>Time</button>
+    <button data-go="plates" type="button"><span class="ic">🌋</span>Plates</button>
+    <button data-go="places" type="button"><span class="ic">🗺️</span>Places</button>
+  </div>
 </nav>
 
 <script>
 /* =====================================================================
-   PLACES DATA — the ONLY block you need to edit to reuse this file for
-   a different road trip / region. Nothing below this block (the four
-   concept-tool diagrams and their logic) needs to change.
+   PLACES DATA — the block to edit to reuse this file for a different
+   road trip / region.
 
    Each place:
-     id        unique slug
+     id        unique slug (also used to save "spotted" stamps)
      name      card title
      region    small subtitle line
-     emoji     card icon
-     color     accent colour (CSS hex) for the card's top border + button
+     emoji     fallback picture if there's no drawing in PLACE_ART below
+     color     pin colour on the maps
+     rockType  'igneous' | 'sedimentary' | 'metamorphic' — badge on the
+               card, and used by the Rock Cycle's "Where can I see this?"
+     teaser    one-line summary shown on the stamp card
      blurb     kid-readable, "read this out loud while standing here" text
+     map       { x, y, label } — pin position on the trip map
+               (720×265 drawing; label 'above' or 'below' the pin)
      link      { section, preset, label } — which concept tool this place
                connects to, what value to preset its control to, and the
-               label shown on the jump button. section must match one of
-               the tool <section id> values below ("rockcycle" or "time").
+               button label. section is one of: rockcycle, layers, time,
+               plates.
+   The coastline drawing on the Places map is specific to this trip;
+   for a new region, swap the coastline <path> in #tripMap too.
    ===================================================================== */
 const PLACES = [
   {
@@ -407,8 +976,11 @@ const PLACES = [
     name: 'The Twelve Apostles',
     region: 'Great Ocean Road, Victoria',
     emoji: '🌊',
-    color: '#3a86ff',
+    color: '#ffb703',
+    rockType: 'sedimentary',
+    teaser: 'Giant limestone towers carved out of the cliffs by crashing waves.',
     blurb: "You're looking at giant stone towers standing alone in the sea! About 10–20 million years ago, this whole area was the floor of a shallow ocean. Trillions of tiny sea creatures died and their shells piled up on the seabed, squashing together over millions of years into soft limestone rock. Ever since, huge waves have been smashing into the cliffs, carving out sea caves, then arches, then finally leaving these tall stacks standing on their own. The waves are still eating away at the rock today — some stacks that used to stand here have already collapsed into the sea!",
+    map: { x: 565, y: 182, label: 'below' },
     link: { section: 'rockcycle', preset: 42, label: 'See how sedimentary rock forms →' }
   },
   {
@@ -416,8 +988,11 @@ const PLACES = [
     name: 'Mount Gambier — Blue Lake',
     region: 'Limestone Coast, South Australia',
     emoji: '🌋',
-    color: '#e85d04',
+    color: '#3a86ff',
+    rockType: 'igneous',
+    teaser: 'A bright blue lake inside a volcano crater only about 5,000 years old.',
     blurb: "You're standing inside a volcano! About 5,000 years ago — incredibly recent, geologically speaking — rising magma met underground water here and triggered huge steam explosions that punched craters straight into the ground. Blue Lake fills the largest of those craters. Every November the lake mysteriously flips from dull grey to a dazzling, vivid blue, then flips back again in autumn — scientists are still fine-tuning exactly why.",
+    map: { x: 320, y: 136, label: 'above' },
     link: { section: 'rockcycle', preset: 8, label: 'See how igneous rock forms →' }
   },
   {
@@ -425,8 +1000,11 @@ const PLACES = [
     name: 'The Grampians (Gariwerd)',
     region: 'Halls Gap, Victoria',
     emoji: '⛰️',
-    color: '#ffb703',
+    color: '#06a77d',
+    rockType: 'sedimentary',
+    teaser: 'Ancient sand pressed into sandstone, then tilted into jagged ridges.',
     blurb: "These jagged mountains were once perfectly flat layers of sand and mud, sitting at the bottom of a giant basin about 400 million years ago — long before dinosaurs existed anywhere on Earth. Enormous forces inside the Earth folded and tilted those flat layers, a bit like a rug scrunched up against a wall. Millions of years of rivers and weather then carved out the valleys in between, leaving these dramatic, tilted sandstone ridges standing tall above the plains.",
+    map: { x: 465, y: 82, label: 'above' },
     link: { section: 'rockcycle', preset: 44, label: 'See how sedimentary rock forms →' }
   },
   {
@@ -434,224 +1012,558 @@ const PLACES = [
     name: 'Remarkable Rocks',
     region: 'Kangaroo Island, South Australia',
     emoji: '🪨',
-    color: '#9d4edd',
+    color: '#d00000',
+    rockType: 'igneous',
+    teaser: 'Granite boulders sculpted into wild shapes by wind, rain and sea spray.',
     blurb: "These enormous, oddly-shaped boulders started life deep underground about 500 million years ago, as melted rock that cooled extremely slowly into hard granite, sparkling with crystals of quartz and feldspar. Since then, the granite dome has been pushed up and exposed, and hundreds of millions of years of wind, rain and salty sea spray have carved, hollowed and rounded it into these strange balancing shapes. Every single boulder here is a one-of-a-kind sculpture made entirely by weather.",
+    map: { x: 82, y: 196, label: 'below' },
     link: { section: 'rockcycle', preset: 6, label: 'See how igneous rock forms →' }
   }
 ];
 
-/* =====================================================================
-   TOOL DATA + LOGIC — generic engine, doesn't know anything about a
-   specific trip. Reads PLACES only for the "jump to tool" links above.
-   ===================================================================== */
+/* Little drawings for each stop's stamp card, keyed by place id.
+   A place with no drawing here just shows its emoji instead. */
+const PLACE_ART = {
+  'twelve-apostles': '<rect width="260" height="68" fill="#d9ecff"/><rect y="65" width="260" height="47" fill="#3a86ff"/><path d="M50 76 L60 26 L86 24 L98 76Z" fill="#e9c46a" stroke="#2b2d42" stroke-width="2.5"/><path d="M126 78 L135 34 L158 32 L168 78Z" fill="#f4a261" stroke="#2b2d42" stroke-width="2.5"/><path d="M190 76 L197 46 L216 44 L224 76Z" fill="#e9c46a" stroke="#2b2d42" stroke-width="2.5"/><path d="M25 90 Q65 82 105 90 T185 90" stroke="#fffdf7" stroke-width="2.5" fill="none"/>',
+  'mount-gambier': '<rect width="260" height="112" fill="#d9ecff"/><path d="M12 98 L48 34 L212 34 L248 98Z" fill="#06a77d" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/><ellipse cx="130" cy="64" rx="74" ry="22" fill="#0052cc" stroke="#2b2d42" stroke-width="2.5"/><path d="M90 62 Q115 56 140 62 T175 62" stroke="#d9ecff" stroke-width="2.5" fill="none"/>',
+  'grampians': '<rect width="260" height="112" fill="#ffe1cc"/><path d="M18 98 L82 26 L124 98Z" fill="#e85d04" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/><path d="M98 98 L168 18 L238 98Z" fill="#f4a261" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/><path d="M126 66 L198 54 M114 82 L218 70" stroke="#2b2d42" stroke-width="2"/><rect y="94" width="260" height="18" fill="#06a77d" stroke="#2b2d42" stroke-width="2"/>',
+  'kangaroo-island': '<rect width="260" height="75" fill="#d9ecff"/><rect y="72" width="260" height="40" fill="#3a86ff"/><path d="M25 100 Q130 62 235 100Z" fill="#8d99ae" stroke="#2b2d42" stroke-width="2.5"/><path d="M72 80 C64 58,86 40,108 48 C122 54,118 78,102 82Z" fill="#e85d04" stroke="#2b2d42" stroke-width="2.5"/><path d="M126 78 C122 46,158 32,182 50 C196 62,184 80,154 82Z" fill="#f4a261" stroke="#2b2d42" stroke-width="2.5"/><circle cx="160" cy="58" r="7" fill="#d9ecff" stroke="#2b2d42" stroke-width="2"/>'
+};
 
-/* Eight narrative micro-stages instead of four, so dragging the slider
-   feels like a gradual journey rather than a handful of sudden jumps —
-   each step describes what's happening right in between the "big"
-   rock types, not just the end states themselves. */
-const ROCK_STEPS = [
-  { min:0,  title:'Solid & Cool', color:'#e85d04',
-    text:"Melted rock called magma has cooled all the way down and turned solid. That's igneous rock — the same way lava from a volcano hardens into stone." },
-  { min:12, title:'Cracking Apart', color:'#f3722c',
-    text:"Sun, rain, wind and ice attack the surface of the rock, working into tiny cracks and prying off flakes and grains, bit by bit, year after year." },
-  { min:25, title:'Worn Into Grains', color:'#f8961e',
-    text:"Rivers and wind carry those worn-off grains far away and drop them somewhere new — as sand on a beach, or mud on a riverbed." },
-  { min:38, title:'Pressed Into Layers', color:'#f9c74f',
-    text:"Layer after layer of grains piles up on top of each other. The weight above squashes and cements the layers together into sedimentary rock — like a stack of pancakes pressed flat." },
-  { min:50, title:'Buried & Squeezed', color:'#90be6d',
-    text:"That rock is slowly buried deeper and deeper underground, where it starts to feel real pressure — and rising heat — for the very first time." },
-  { min:62, title:'Changing Shape', color:'#9d4edd',
-    text:"Under enormous pressure and heat, the rock transforms into metamorphic rock — without ever fully melting. Its crystals bend and band like folded fudge." },
-  { min:75, title:'Nearing the Melting Point', color:'#c1121f',
-    text:"Buried even deeper still, the metamorphic rock keeps getting hotter — inching closer and closer to the point where it will melt." },
-  { min:88, title:'Melting Into Magma', color:'#ff4d6d',
-    text:"Deep and hot enough at last, the rock fully melts into magma again. One day it will cool once more into brand new igneous rock — the cycle never really stops!" }
+/* Rock facts for the home screen's "Rock Fact of the Drive" card. */
+const ROCK_FACTS = [
+  "The Twelve Apostles were once part of the cliffs — the waves carved them out, one arch at a time!",
+  "Mount Gambier's Blue Lake sits inside a volcano crater that erupted only about 5,000 years ago — and every summer the water turns bright blue!",
+  "The Grampians started as sand at the bottom of a giant basin about 400 million years ago — long before any dinosaurs!",
+  "Remarkable Rocks are granite that cooled from magma deep underground about 500 million years ago. Wind, rain and sea spray carved their wacky shapes.",
+  "Earth's inner core is about as hot as the surface of the Sun — but it's squeezed so hard it stays solid!",
+  "Australia is still drifting north — about 7 centimetres a year. That's roughly twice as fast as your fingernails grow!",
+  "Limestone, like the Twelve Apostles, is made from the shells and skeletons of countless tiny sea creatures.",
+  "Compared to the whole Earth, the crust is as thin as the skin on an apple."
 ];
 
-/* Where each illustrated scene is "fully itself" on the 0–100 slider.
-   Every scene's opacity is calculated continuously from the slider
-   value (see updateRockCycle), so nearby scenes gently dissolve into
-   one another instead of switching abruptly at a fixed cut-off. */
-const ROCK_SCENE_ANCHORS = { 'scene-igneous':0, 'scene-sedimentary':44, 'scene-metamorphic':68.5, 'scene-melting':100 };
+/* =====================================================================
+   TOOL DATA — generic, not tied to a particular trip.
+   ===================================================================== */
+
+/* Eight narrative micro-stages so dragging the slider feels like a
+   gradual journey. `rock` says which rock family the stage belongs to
+   (used to highlight a character and find trip stops); `find` marks the
+   stages that count as a discovery for the Rock Cycle badge. */
+const ROCK_STEPS = [
+  { min:0,  title:'Solid & Cool', color:'#e85d04', rock:'igneous', where:'Surface · ~20°C', find:{id:'igneous', label:'Igneous rock'},
+    text:"Melted rock called magma has cooled all the way down and turned solid. That's igneous rock — the same way lava from a volcano hardens into stone." },
+  { min:12, title:'Cracking Apart', color:'#f3722c', rock:'igneous', where:'Surface · sun, rain & ice',
+    text:"Sun, rain, wind and ice attack the surface of the rock, working into tiny cracks and prying off flakes and grains, bit by bit, year after year." },
+  { min:25, title:'Worn Into Grains', color:'#f8961e', rock:'sedimentary', where:'Rivers & beaches',
+    text:"Rivers and wind carry those worn-off grains far away and drop them somewhere new — as sand on a beach, or mud on a riverbed." },
+  { min:38, title:'Pressed Into Layers', color:'#e9a100', rock:'sedimentary', where:'Sea floor · layers pile up', find:{id:'sedimentary', label:'Sedimentary rock'},
+    text:"Layer after layer of grains piles up on top of each other. The weight above squashes and cements the layers together into sedimentary rock — like a stack of pancakes pressed flat." },
+  { min:50, title:'Buried & Squeezed', color:'#6a994e', rock:'metamorphic', where:'Kilometres down · ~200°C',
+    text:"That rock is slowly buried deeper and deeper underground, where it starts to feel real pressure — and rising heat — for the very first time." },
+  { min:62, title:'Changing Shape', color:'#9d4edd', rock:'metamorphic', where:'Deep crust · ~400°C', find:{id:'metamorphic', label:'Metamorphic rock'},
+    text:"Under enormous pressure and heat, the rock transforms into metamorphic rock — without ever fully melting. Its crystals bend and band like folded fudge." },
+  { min:75, title:'Nearing the Melting Point', color:'#c1121f', rock:'metamorphic', where:'Very deep · ~650°C',
+    text:"Buried even deeper still, the metamorphic rock keeps getting hotter — inching closer and closer to the point where it will melt." },
+  { min:88, title:'Melting Into Magma', color:'#ff4d6d', rock:'igneous', where:'Magma · 700–1,200°C', find:{id:'magma', label:'Magma!'},
+    text:"Deep and hot enough at last, the rock fully melts into magma again. One day it will cool once more into brand new igneous rock — the cycle never really stops!" }
+];
 const ROCK_BLEND_WIDTH = 34;
+const ROCK_JUMP = { igneous: 4, sedimentary: 44, metamorphic: 68 };
 
 const EARTH_LAYERS = [
-  { id:'crust', name:'Crust', color:'#4caf50',
-    fact:"You're standing on it right now! Under dry land the crust is roughly 30 km thick (deeper under mountains, thinner under oceans) — tiny compared to the whole planet, like the skin on an apple. It's the only layer humans have ever actually drilled into." },
-  { id:'mantle', name:'Mantle', color:'#ff7b00',
-    fact:"By far the thickest layer — about 2,900 km of hot rock. It's technically solid, but so hot (roughly 500°C near the top to 4,000°C near the bottom) that over millions of years it flows incredibly slowly, like thick honey. Earth's giant crust plates drift on top of it." },
-  { id:'outer-core', name:'Outer Core', color:'#ffd60a',
-    fact:"A swirling ocean of liquid metal — mostly iron and nickel — about 2,200 km thick and roughly 4,000–5,000°C. As it churns and swirls, it works like a giant dynamo, generating the invisible magnetic field that wraps around our whole planet." },
-  { id:'inner-core', name:'Inner Core', color:'#fb5607',
+  { id:'crust', name:'Crust', color:'#06a77d', btn:'c-places-d', drillY:10, thermo:[15,6],
+    depth:"About 30 km thick under land — roughly a 20-minute drive on the highway.",
+    temp:"Cool on top, up to ~500°C at the bottom",
+    fact:"You're standing on it right now! The crust is tiny compared to the whole planet, like the skin on an apple. Under the oceans it's even thinner. It's the only layer humans have ever actually drilled into." },
+  { id:'mantle', name:'Mantle', color:'#e85d04', btn:'c-rock', drillY:62, thermo:[11,10],
+    depth:"About 2,900 km thick — like driving from Melbourne all the way to Perth!",
+    temp:"From ~500°C up to ~4,000°C",
+    fact:"By far the thickest layer. It's technically solid, but so hot that over millions of years it flows incredibly slowly, like thick honey. Earth's giant crust plates drift on top of it." },
+  { id:'outer-core', name:'Outer Core', color:'#ffb703', btn:'c-gold', drillY:110, thermo:[8,13],
+    depth:"Starts about 2,900 km down and is about 2,200 km thick.",
+    temp:"About 4,000–5,000°C",
+    fact:"A swirling ocean of liquid metal — mostly iron and nickel. As it churns, it works like a giant dynamo, making the invisible magnetic field that wraps around our whole planet and makes compasses work." },
+  { id:'inner-core', name:'Inner Core', color:'#d00000', btn:'c-plates', drillY:152, thermo:[5,16],
+    depth:"6,371 km down — the very centre of the Earth!",
+    temp:"About 5,200°C — Sun-surface hot!",
     fact:"A solid ball of metal around 1,220 km across, squeezed so hard by the weight of the entire planet above it that it can't melt — even though it's almost as hot as the surface of the Sun." }
 ];
 
 const TIME_EVENTS = [
-  { years:'≈500 million years ago', title:'Deep-Down Granite', icon:'🧊',
+  { years:'≈500 million years ago', short:'500 mya', sign:'Granite', title:'Deep-Down Granite', icon:'💎',
     text:"Far beneath the surface, melted rock is slowly cooling into granite — rock that will one day become Remarkable Rocks. The only life on Earth is tiny, simple creatures drifting in the ocean. Nothing at all walks on land yet." },
-  { years:'≈400 million years ago', title:'A Basin Fills With Sand', icon:'🏜️',
+  { years:'≈400 million years ago', short:'400 mya', sign:'Sand Basin', title:'A Basin Fills With Sand', icon:'🏜️',
     text:"A huge basin is slowly filling with layer upon layer of sand and mud — sediment that will one day become the Grampians. The very first plants are only just creeping onto land, and there are still no dinosaurs anywhere on Earth — they won't arrive for another 170 million years!" },
-  { years:'≈120 million years ago', title:'Polar Dinosaurs', icon:'🦖',
-    text:"Dinosaurs are everywhere — but Victoria isn't where you'd expect it. Australia is still joined to Antarctica, and this whole area sits down near the polar circle, with months of freezing winter darkness. Small, tough dinosaurs somehow survive here." },
-  { years:'≈55 million years ago', title:'Australia Sets Sail', icon:'🌏',
+  { years:'≈120 million years ago', short:'120 mya', sign:'Dinosaurs', title:'Polar Dinosaurs', icon:'🦖',
+    text:"Dinosaurs are everywhere — but Victoria isn't where you'd expect it. Australia is still joined to Antarctica, and this whole area sits down near the polar circle, with months of freezing winter darkness. Small, tough dinosaurs with big eyes somehow survive here." },
+  { years:'≈55 million years ago', short:'55 mya', sign:'Set Sail', title:'Australia Sets Sail', icon:'🌏',
     text:"Australia finally breaks free from Antarctica and becomes its own island continent, drifting north all alone across the ocean towards the equator — a journey it's still slowly making today." },
-  { years:'Today', title:'Right Now', icon:'🚗',
+  { years:'Today', short:'Today', sign:'Right Now', title:'Right Now', icon:'🚗',
     text:"This is us! Every rock you'll see on this trip has been on an incredible journey — some for hundreds of millions of years — just to end up exactly where you're standing today." }
 ];
 
 const PLATE_TYPES = [
-  { id:'convergent', name:'Convergent', icon:'⛰️',
-    text:"Two plates crash straight into each other! The ground has nowhere to go but up, buckling and folding into mighty mountain ranges — and sometimes forcing melted rock up through volcanoes too." },
-  { id:'divergent', name:'Divergent', icon:'🌊',
-    text:"Two plates slowly pull apart, leaving a gap behind. Hot magma rises up from below to fill it and cools into brand new rock — this is how oceans slowly get wider, just millimetres every year." },
-  { id:'transform', name:'Transform', icon:'⚡',
-    text:"Two plates grind sideways past each other. They often get stuck, building up pressure for years — then suddenly jerk free all at once. That sudden jolt is what we feel as an earthquake." }
+  { id:'convergent', name:'Convergent', title:'Convergent: Crash & Crumple!', motion:'Push together → ←',
+    icon:'<path d="M3 23 L10 8 L16 17 L21 6 L26 23Z" fill="#d00000" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/><path d="M18 12 L21 6 L23.5 12Z" fill="#fffdf7"/>',
+    text:"Two plates crash straight into each other! The ground has nowhere to go but up, buckling and folding into mighty mountain ranges — and sometimes forcing melted rock up through volcanoes too.",
+    example:'The Himalayas', exampleText:"India is still crashing into Asia, pushing Mount Everest a tiny bit higher every year! Crushing forces like these also folded and tilted the Grampians' sandstone long ago.",
+    quake:5, quakeLabel:'Mega quakes!', quakeDesc:"The biggest earthquakes on Earth happen where plates crash and one dives under the other." },
+  { id:'divergent', name:'Divergent', title:'Divergent: Pull & Pour!', motion:'Pull apart ← →',
+    icon:'<path d="M3 16 Q8 11 14 16 T25 16 L25 23 L3 23Z" fill="#3a86ff" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/>',
+    text:"Two plates slowly pull apart, leaving a gap behind. Hot magma rises up from below to fill it and cools into brand new rock — this is how oceans slowly get wider, just millimetres every year.",
+    example:'Australia & Antarctica', exampleText:"Australia and Antarctica slowly unzipped along a rift like this, and the Southern Ocean filled the gap — the same ocean now crashing into the Twelve Apostles!",
+    quake:2, quakeLabel:'Gentle rumbles', quakeDesc:"Pulling apart makes lots of small, shallow rumbles — rarely big ones." },
+  { id:'transform', name:'Transform', title:'Transform: Grind & Snap!', motion:'Slide past ↑ ↓',
+    icon:'<polygon points="15,3 7,15 13,15 11,25 21,12 15,12" fill="#ffb703" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/>',
+    text:"Two plates grind sideways past each other. They often get stuck, building up pressure for years — then suddenly jerk free all at once. That sudden jolt is what we feel as an earthquake.",
+    example:"New Zealand's Alpine Fault", exampleText:"Just across the Tasman Sea, two plates grind past each other along a crack hundreds of kilometres long — just like California's famous San Andreas Fault.",
+    quake:4, quakeLabel:'Big jolts!', quakeDesc:"Stuck edges suddenly snap free with a strong jolt." }
 ];
 
-/* ---------- helpers ---------- */
+/* Explorer levels: every discovery or stamp is worth 10 XP. */
+const XP_PER_FIND = 10;
+const LEVELS = [
+  { xp:0,   name:'Pebble Picker' },
+  { xp:30,  name:'Sand Sifter' },
+  { xp:70,  name:'Rock Hound' },
+  { xp:120, name:'Crystal Hunter' },
+  { xp:160, name:'Fossil Finder' },
+  { xp:200, name:'Master Geologist' }
+];
+
+/* =====================================================================
+   ENGINE
+   ===================================================================== */
 const $ = sel => document.querySelector(sel);
 const $$ = sel => Array.from(document.querySelectorAll(sel));
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const SECTION_NAMES = { home:'Home', rockcycle:'Rock Cycle', layers:'Inside the Earth', time:'Time Machine', plates:'Plate Boundaries', places:"Places We'll See" };
+const MISSIONS = {
+  rockcycle: { name:'Rock Cycle', badge:'Magma Master', total: ROCK_STEPS.filter(s => s.find).length,
+    art:'<path d="M5 26 L12 11 L20 11 L27 26Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/><circle cx="16" cy="7" r="3" fill="#e85d04" stroke="#2b2d42" stroke-width="1.8"/>' },
+  layers:    { name:'Inside the Earth', badge:'Earth Driller', total: EARTH_LAYERS.length,
+    art:'<circle cx="16" cy="16" r="11" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.2"/><circle cx="16" cy="16" r="6" fill="#e85d04" stroke="#2b2d42" stroke-width="2"/><circle cx="16" cy="16" r="2.5" fill="#d00000"/>' },
+  time:      { name:'Time Machine', badge:'Time Traveller', total: TIME_EVENTS.length,
+    art:'<path d="M9 5 L23 5 L17 16 L23 27 L9 27 L15 16Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 25 L21 25 L17 20 L15 20Z" fill="#8338ec"/>' },
+  plates:    { name:'Plate Boundaries', badge:'Quake Chaser', total: PLATE_TYPES.length,
+    art:'<path d="M6 25 L11 9 L16 14 L21 7 L26 25Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/>' },
+  places:    { name:"Places We'll See", badge:'Road Explorer', total: PLACES.length, verb:'spotted',
+    art:'<path d="M16 4 C11 4,8 8,8 12 C8 18,16 27,16 27 C16 27,24 18,24 12 C24 8,21 4,16 4Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="2.2"/><circle cx="16" cy="12" r="3" fill="#06a77d"/>' }
+};
+const MAX_XP = Object.values(MISSIONS).reduce((n, m) => n + m.total, 0) * XP_PER_FIND;
 
+/* ---------- saved progress (this device only) ---------- */
+const STORE_KEY = 'rockRoadTrip.progress.v1';
+function blankProgress(){ const p = {}; Object.keys(MISSIONS).forEach(k => p[k] = []); return p; }
+function loadProgress(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+    const p = blankProgress();
+    if(saved) Object.keys(p).forEach(k => { if(Array.isArray(saved[k])) p[k] = saved[k]; });
+    return p;
+  }catch(e){ return blankProgress(); }
+}
+let progress = loadProgress();
+function saveProgress(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(progress)); }catch(e){} }
+const foundCount = m => progress[m].length;
+const totalXP = () => Object.keys(MISSIONS).reduce((n, k) => n + foundCount(k), 0) * XP_PER_FIND;
+function levelFor(xp){ let i = 0; LEVELS.forEach((l, j) => { if(xp >= l.xp) i = j; }); return i; }
+
+function discover(mission, id, label){
+  if(progress[mission].includes(id)) return;
+  const lvlBefore = levelFor(totalXP());
+  progress[mission].push(id);
+  saveProgress();
+  toast('⭐', '+' + XP_PER_FIND + ' XP · ' + label);
+  const m = MISSIONS[mission];
+  if(foundCount(mission) === m.total){
+    setTimeout(() => { toast('🏅', 'Badge earned: ' + m.badge + '!', true); confetti(); }, 450);
+  }
+  const lvlAfter = levelFor(totalXP());
+  if(lvlAfter > lvlBefore){
+    setTimeout(() => { toast('🎉', 'Level up! You\'re now a ' + LEVELS[lvlAfter].name + '!', true); confetti(); }, 900);
+  }
+  renderProgress();
+}
+function undiscover(mission, id){
+  progress[mission] = progress[mission].filter(x => x !== id);
+  saveProgress();
+  renderProgress();
+}
+
+/* ---------- toasts + confetti ---------- */
+function toast(emoji, text, big){
+  const el = document.createElement('div');
+  el.className = 'toast' + (big ? ' big' : '');
+  el.innerHTML = '<span class="e">' + emoji + '</span><span></span>';
+  el.lastChild.textContent = text;
+  const box = $('#toasts');
+  box.appendChild(el);
+  while(box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, big ? 2600 : 1700);
+}
+function confetti(){
+  if(reduceMotion) return;
+  const colors = ['#e85d04','#3a86ff','#8338ec','#d00000','#06a77d','#ffb703'];
+  for(let i = 0; i < 36; i++){
+    const c = document.createElement('i');
+    c.className = 'confetti';
+    c.style.left = (Math.random() * 100) + 'vw';
+    c.style.background = colors[i % colors.length];
+    c.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px');
+    c.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
+    c.style.animationDelay = (Math.random() * .3) + 's';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 2200);
+  }
+}
+
+/* ---------- navigation ---------- */
 function showSection(id){
   $$('main > section').forEach(s => s.hidden = (s.id !== id));
   $$('nav.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.go === id));
-  $('#sectionName').textContent = SECTION_NAMES[id] || '';
-  window.scrollTo({top:0, behavior:'instant' in window ? 'instant' : 'auto'});
+  window.scrollTo(0, 0);
 }
-
 document.addEventListener('click', e => {
-  const goBtn = e.target.closest('[data-go]');
-  if(goBtn){ showSection(goBtn.dataset.go); }
-  if(e.target.closest('#homeBtn')){ showSection('home'); }
+  const go = e.target.closest('[data-go]');
+  if(go) showSection(go.dataset.go);
 });
 
-/* ---------- Rock Cycle ---------- */
-const rcSlider = $('#rcSlider');
-function stepForValue(v){
-  let step = ROCK_STEPS[0];
-  for(const s of ROCK_STEPS){ if(v >= s.min) step = s; else break; }
-  return step;
-}
-function updateRockCycle(){
-  const v = Number(rcSlider.value);
-  const step = stepForValue(v);
-  $('#rcStageTitle').textContent = step.title;
-  $('#rcStageTitle').style.color = step.color;
-  $('#rcText').textContent = step.text;
-  $('#rcSentence').style.setProperty('--accent', step.color);
-  rcSlider.style.setProperty('--accent', step.color);
-  // Continuous cross-fade: each scene's opacity depends on how close the
-  // slider is to that scene's anchor point, softened with a curve so
-  // scenes stay visible (not washed out) through the middle of a blend.
-  Object.entries(ROCK_SCENE_ANCHORS).forEach(([sceneId, anchor]) => {
-    const raw = Math.max(0, 1 - Math.abs(v - anchor) / ROCK_BLEND_WIDTH);
-    document.getElementById(sceneId).style.opacity = Math.pow(raw, 0.6);
+/* ---------- HOME: progress, badges, mini map ---------- */
+const badgesEl = $('#badges');
+Object.entries(MISSIONS).forEach(([key, m]) => {
+  const b = document.createElement('div');
+  b.className = 'badge';
+  b.setAttribute('role', 'listitem');
+  b.dataset.badge = key;
+  b.innerHTML =
+    '<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="lock" cx="16" cy="16" r="8"/><g class="art">' + m.art + '</g></svg>' +
+    '<svg class="spark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0 L10 6 L16 8 L10 10 L8 16 L6 10 L0 8 L6 6Z" fill="#fffdf7" stroke="#2b2d42" stroke-width="1.5"/></svg>';
+  badgesEl.appendChild(b);
+});
+
+function nextStopIndex(){ return PLACES.findIndex(p => !progress.places.includes(p.id)); }
+
+function renderMiniMap(){
+  const n = PLACES.length, next = nextStopIndex();
+  const xs = PLACES.map((_, i) => 40 + i * (560 / Math.max(1, n - 1)));
+  let d = '';
+  xs.forEach((x, i) => { const y = i % 2 ? 30 : 40; d += (i ? ' S ' + (x - 40) + ' ' + (y + (i % 2 ? -14 : 14)) + ' ' : 'M ') + x + ' ' + y; });
+  let svg = '<svg viewBox="0 0 640 76" aria-hidden="true"><path d="M0 54 Q160 36 320 50 T640 42 L640 76 L0 76Z" fill="#d9ecff"/>' +
+            '<path d="' + d + '" stroke="#2b2d42" stroke-width="4" stroke-dasharray="9 8" stroke-linecap="round" fill="none"/>';
+  PLACES.forEach((p, i) => {
+    const y = i % 2 ? 30 : 40, done = progress.places.includes(p.id);
+    svg += '<g transform="translate(' + xs[i] + ',' + y + ')"><circle r="' + (i === next ? 13 : 11) + '" fill="' + (done ? '#ffb703' : p.color) + '" stroke="#2b2d42" stroke-width="3"/>' +
+           (done ? '<path d="M-5 0 L-1 4 L6 -4" stroke="#2b2d42" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' : '<circle r="4" fill="#fffdf7"/>') + '</g>';
   });
+  svg += '</svg><div class="names" style="grid-template-columns:repeat(' + n + ',1fr)">';
+  PLACES.forEach((p, i) => {
+    svg += '<div>' + (i === next ? '<span class="pill label c-gold tag">Next stop!</span><br>' : '') +
+           (progress.places.includes(p.id) ? '✓ ' : '') + p.name.split(' — ')[0].replace(/ \(.*\)/, '') + '</div>';
+  });
+  $('#miniMap').innerHTML = svg + '</div>';
 }
-rcSlider.addEventListener('input', updateRockCycle);
 
-/* ---------- Earth Layers ---------- */
-const layerKey = $('#layerKey');
+function renderProgress(){
+  const xp = totalXP(), li = levelFor(xp), lvl = LEVELS[li], next = LEVELS[li + 1];
+  $('#lvlName').textContent = 'Explorer Level ' + (li + 1) + ' — ' + lvl.name;
+  $('#xpText').textContent = next ? (xp + ' / ' + next.xp + ' XP to Level ' + (li + 2)) : (xp + ' XP — top level, amazing!');
+  const pct = Math.round(xp / MAX_XP * 100);
+  $('#xpFill').style.width = Math.max(pct, 5) + '%';
+  $('#xpBar').setAttribute('aria-valuenow', pct);
+
+  Object.entries(MISSIONS).forEach(([key, m]) => {
+    const n = foundCount(key), done = n === m.total;
+    $$('[data-count="' + key + '"]').forEach(el => el.textContent = '★ ' + n + '/' + m.total + ' ' + (m.verb || 'found'));
+    const card = $('.mcard[data-go="' + key + '"]');
+    if(card) card.classList.toggle('complete', done);
+    const badge = $('[data-badge="' + key + '"]');
+    badge.classList.toggle('earned', done);
+    badge.title = m.badge + (done ? ' — earned!' : ' — finish ' + m.name + ' to earn it');
+    badge.setAttribute('aria-label', badge.title);
+  });
+  renderMiniMap();
+  renderTripMap();
+  renderStamps();
+}
+
+/* rock fact of the drive */
+let factIndex = Math.floor(Math.random() * ROCK_FACTS.length);
+function showFact(){
+  const el = $('#factText');
+  el.textContent = ROCK_FACTS[factIndex];
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  $('#rocky-eyes').style.transform = 'translate(' + (Math.random() * 4 - 2) + 'px,' + (Math.random() * 4 - 2) + 'px)';
+}
+$('#nextFact').addEventListener('click', () => { factIndex = (factIndex + 1) % ROCK_FACTS.length; showFact(); });
+
+$('#resetBtn').addEventListener('click', () => {
+  if(!confirm('Start a new trip? This clears all stamps, badges and XP on this device.')) return;
+  progress = blankProgress();
+  saveProgress();
+  renderProgress();
+});
+
+/* ---------- ROCK CYCLE ---------- */
+const rcSlider = $('#rcSlider');
+let rcSpotOpen = false;
+function stepIndexFor(v){ let i = 0; ROCK_STEPS.forEach((s, j) => { if(v >= s.min) i = j; }); return i; }
+function updateRockCycle(fromUser){
+  const v = Number(rcSlider.value);
+  const step = ROCK_STEPS[stepIndexFor(v)];
+  $('#rcStage').textContent = step.title;
+  $('#rcStage').style.background = step.color;
+  $('#rcStage').style.color = '#fff';
+  $('#rcWhere').textContent = step.where;
+  $('#rcText').textContent = step.text;
+  $('#rcGlow').setAttribute('fill', step.color);
+  $('#rcMouth').setAttribute('d', v >= 75 ? 'M58 80 Q69 70 80 80' : 'M58 76 Q69 84 80 76');
+  $$('.rc-look').forEach(g => {
+    const raw = Math.max(0, 1 - Math.abs(v - Number(g.dataset.anchor)) / ROCK_BLEND_WIDTH);
+    g.style.opacity = Math.pow(raw, 0.6);
+  });
+  $$('.rc-char').forEach(g => g.classList.toggle('on', g.dataset.rock === step.rock));
+  if(rcSpotOpen) fillRockSpot(step);
+  if(fromUser && step.find) discover('rockcycle', step.find.id, 'You found ' + step.find.label);
+}
+function fillRockSpot(step){
+  const matches = PLACES.filter(p => p.rockType === step.rock);
+  $('#rcSpotText').textContent = matches.length
+    ? 'Look for ' + step.rock + ' rock at ' + matches.map(p => p.name).join(' and ') + '!'
+    : "None of our stops are " + step.rock + " rock — but keep your eyes peeled for swirly, stripy rocks in road cuttings!";
+}
+rcSlider.addEventListener('input', () => updateRockCycle(true));
+$('#rcSpotBtn').addEventListener('click', () => {
+  rcSpotOpen = !rcSpotOpen;
+  $('#rcSpot').hidden = !rcSpotOpen;
+  if(rcSpotOpen){ fillRockSpot(ROCK_STEPS[stepIndexFor(Number(rcSlider.value))]); $('#rcSpot').classList.add('pop'); }
+});
+$$('.rc-char').forEach(g => {
+  const pick = () => { rcSlider.value = ROCK_JUMP[g.dataset.rock]; updateRockCycle(true); };
+  g.addEventListener('click', pick);
+  g.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); pick(); } });
+});
+
+/* ---------- INSIDE THE EARTH ---------- */
+$$('#layersSvg circle.layer-shape').forEach(el => {
+  el.setAttribute('fill', EARTH_LAYERS.find(l => l.id === el.dataset.layer).color);
+});
+const layerBtns = $('#layerBtns');
 EARTH_LAYERS.forEach(l => {
-  const chip = document.createElement('button');
-  chip.type = 'button';
-  chip.className = 'layer-chip';
-  chip.dataset.layer = l.id;
-  chip.innerHTML = '<span class="dot" style="background:'+l.color+'"></span>' + l.name;
-  layerKey.appendChild(chip);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn press ' + l.btn;
+  b.dataset.layer = l.id;
+  b.textContent = l.name;
+  layerBtns.appendChild(b);
 });
-$$('#layersSvg .layer-shape').forEach((el, i) => { el.setAttribute('fill', EARTH_LAYERS[i].color); });
-
-function selectLayer(id){
-  const layer = EARTH_LAYERS.find(l => l.id === id);
-  if(!layer) return;
-  $$('.layer-shape').forEach(el => el.classList.toggle('selected', el.dataset.layer === id));
-  $$('.layer-chip').forEach(el => el.classList.toggle('selected', el.dataset.layer === id));
-  $('#layerSentence').style.setProperty('--accent', layer.color);
-  $('#layerSentence .tag').textContent = layer.name;
-  $('#layerText').textContent = layer.fact;
+function selectLayer(id, fromUser){
+  const i = EARTH_LAYERS.findIndex(l => l.id === id);
+  if(i < 0) return;
+  const l = EARTH_LAYERS[i];
+  $$('#layersSvg circle.layer-shape').forEach(el => el.classList.toggle('sel', el.dataset.layer === id));
+  $$('#layerBtns .btn').forEach(el => el.classList.toggle('sel', el.dataset.layer === id));
+  $('#layerBadge').textContent = 'Layer ' + (i + 1) + ' of ' + EARTH_LAYERS.length;
+  $('#layerBadge').style.background = l.color;
+  $('#layerBadge').style.color = l.id === 'outer-core' ? 'var(--ink)' : '#fff';
+  $('#layerName').textContent = (i === 0 || i === 1 ? 'The ' : '') + l.name;
+  $('#layerDepth').textContent = l.depth;
+  $('#layer-temp').textContent = l.temp;
+  $('#layerFact').textContent = l.fact;
+  $('#drill').setAttribute('transform', 'translate(158,' + l.drillY + ')');
+  $('#thermoFill').setAttribute('y', l.thermo[0]);
+  $('#thermoFill').setAttribute('height', l.thermo[1]);
+  $('.side').classList.remove('pop'); void $('.side').offsetWidth; $('.side').classList.add('pop');
+  if(fromUser) discover('layers', l.id, 'You dug to the ' + l.name);
 }
-$('#layersSvg').addEventListener('click', e => {
-  const shape = e.target.closest('.layer-shape');
-  if(shape) selectLayer(shape.dataset.layer);
-});
-layerKey.addEventListener('click', e => {
-  const chip = e.target.closest('.layer-chip');
-  if(chip) selectLayer(chip.dataset.layer);
+document.addEventListener('click', e => {
+  const t = e.target.closest('#layersSvg [data-layer], #layerBtns [data-layer]');
+  if(t) selectLayer(t.dataset.layer, true);
 });
 
-/* ---------- Geological Time ---------- */
+/* ---------- TIME MACHINE ---------- */
 const timeSlider = $('#timeSlider');
-function updateTime(){
-  const ev = TIME_EVENTS[Number(timeSlider.value)];
-  $('#timeIcon').textContent = ev.icon;
-  $('#timeTitle').textContent = ev.title;
-  $('#timeYears').textContent = ev.years;
-  $('#timeText').textContent = ev.text;
-}
-timeSlider.addEventListener('input', updateTime);
-
-/* ---------- Plate Boundaries ---------- */
-const plateToggles = $('#plateToggles');
-PLATE_TYPES.forEach((p, i) => {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'toggle-btn ' + p.id + (i === 0 ? ' active' : '');
-  btn.dataset.plate = p.id;
-  btn.innerHTML = '<span class="ic">'+p.icon+'</span>'+p.name;
-  plateToggles.appendChild(btn);
+timeSlider.max = TIME_EVENTS.length - 1;
+const signs = $('#timeSigns');
+signs.style.gridTemplateColumns = 'repeat(' + TIME_EVENTS.length + ',1fr)';
+TIME_EVENTS.forEach((ev, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'sign press';
+  b.dataset.era = i;
+  b.innerHTML = '<span class="ic">' + ev.icon + '</span><b></b><small></small>';
+  b.querySelector('b').textContent = ev.sign;
+  b.querySelector('small').textContent = ev.short;
+  b.setAttribute('aria-label', ev.title + ', ' + ev.years);
+  signs.appendChild(b);
 });
-function selectPlate(id){
+function updateTime(fromUser){
+  const i = Number(timeSlider.value), ev = TIME_EVENTS[i], n = TIME_EVENTS.length;
+  $('#eraTitle').textContent = ev.title;
+  $('#eraYears').textContent = ev.years;
+  $('#eraText').textContent = ev.text;
+  let drawn = false;
+  $$('#eraScene svg').forEach(s => { const on = Number(s.dataset.era) === i; s.toggleAttribute('hidden', !on); drawn = drawn || on; });
+  $('#eraEmoji').hidden = drawn;
+  $('#eraEmoji').textContent = ev.icon;
+  const sc = $('#eraScene'); sc.classList.remove('pop'); void sc.offsetWidth; sc.classList.add('pop');
+  $('#time-car').style.left = (10 + i * 80 / Math.max(1, n - 1)) + '%';
+  $$('.sign').forEach(b => {
+    const on = Number(b.dataset.era) === i;
+    b.classList.toggle('c-gold', on);
+    b.classList.toggle('c-sand', !on);
+  });
+  if(fromUser) discover('time', 'era-' + i, 'You visited ' + ev.title);
+}
+timeSlider.addEventListener('input', () => updateTime(true));
+signs.addEventListener('click', e => {
+  const b = e.target.closest('.sign');
+  if(b){ timeSlider.value = b.dataset.era; updateTime(true); }
+});
+
+/* ---------- PLATE BOUNDARIES ---------- */
+const plateTabs = $('#plateTabs');
+PLATE_TYPES.forEach(p => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn press c-surface';
+  b.dataset.plate = p.id;
+  b.innerHTML = '<svg viewBox="0 0 28 28" aria-hidden="true">' + p.icon + '</svg><span></span>';
+  b.querySelector('span').textContent = p.name;
+  plateTabs.appendChild(b);
+});
+function selectPlate(id, fromUser){
   const p = PLATE_TYPES.find(x => x.id === id);
   if(!p) return;
-  $$('.toggle-btn').forEach(b => b.classList.toggle('active', b.dataset.plate === id));
-  $$('.plate-scene').forEach(s => s.classList.toggle('active', s.id === 'scene-plate-'+id));
-  $('#plateTag').textContent = p.name;
+  $$('#plateTabs .btn').forEach(b => {
+    const on = b.dataset.plate === id;
+    b.classList.toggle('c-gold', on);
+    b.classList.toggle('c-surface', !on);
+    b.setAttribute('aria-pressed', on);
+  });
+  $$('#plateScene svg').forEach(s => s.toggleAttribute('hidden', s.dataset.plate !== id));
+  const sc = $('#plateScene'); sc.classList.remove('pop'); void sc.offsetWidth; sc.classList.add('pop');
+  $('#plateTitle').textContent = p.title;
   $('#plateText').textContent = p.text;
+  $('#plateMotion').textContent = p.motion;
+  $('#example-place').textContent = p.example;
+  $('#exampleText').textContent = p.exampleText;
+  $('#quakeLevel').textContent = p.quakeLabel;
+  $('#quakeDesc').textContent = p.quakeDesc;
+  const barColors = ['#06a77d','#ffb703','#ffb703','#e85d04','#d00000'];
+  $$('#meter i').forEach((bar, i) => bar.style.background = i < p.quake ? barColors[i] : '');
+  $('#meter').setAttribute('aria-valuenow', p.quake);
+  if(fromUser) discover('plates', p.id, 'You discovered ' + p.name + ' boundaries');
 }
-plateToggles.addEventListener('click', e => {
-  const btn = e.target.closest('.toggle-btn');
-  if(btn) selectPlate(btn.dataset.plate);
+plateTabs.addEventListener('click', e => {
+  const b = e.target.closest('[data-plate]');
+  if(b) selectPlate(b.dataset.plate, true);
+});
+$('#quakeBtn').addEventListener('click', () => {
+  ['#shakeCard', '#plateScene'].forEach(sel => { const el = $(sel); el.classList.remove('quake'); void el.offsetWidth; el.classList.add('quake'); });
+  if(navigator.vibrate) navigator.vibrate([60, 40, 120]);
 });
 
-/* ---------- Places ---------- */
-const placesList = $('#placesList');
-PLACES.forEach(place => {
-  const card = document.createElement('div');
-  card.className = 'place-card';
-  card.style.setProperty('--pc', place.color);
+/* ---------- PLACES ---------- */
+function renderTripMap(){
+  const layer = $('#mapLayer');
+  const pts = PLACES.map(p => p.map);
+  let d = '';
+  pts.forEach((pt, i) => {
+    if(!i){ d = 'M' + pt.x + ' ' + pt.y; return; }
+    const a = pts[i - 1], mx = (a.x + pt.x) / 2;
+    d += ' C' + mx + ' ' + a.y + ',' + mx + ' ' + pt.y + ',' + pt.x + ' ' + pt.y;
+  });
+  let out = '<path d="' + d + '" fill="none" stroke="#e85d04" stroke-width="5" stroke-dasharray="10 9" stroke-linecap="round"/>';
+  const next = nextStopIndex();
+  PLACES.forEach((p, i) => {
+    const done = progress.places.includes(p.id);
+    const label = p.name.split(' — ')[0].replace(/ \(.*\)/, '');
+    const w = label.length * 7.6 + 22;
+    let lx = -w / 2;
+    lx = Math.max(6 - p.map.x, Math.min(714 - p.map.x - w, lx));
+    const ly = p.map.label === 'above' ? -44 : 20;
+    out += '<g transform="translate(' + p.map.x + ',' + p.map.y + ')">' +
+      '<circle r="15" fill="' + (done ? '#ffb703' : p.color) + '" stroke="#2b2d42" stroke-width="3"/>' +
+      (done ? '<path d="M-6 0 L-1 5 L7 -5" stroke="#2b2d42" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+            : '<text y="5" text-anchor="middle" fill="#fff" stroke="#2b2d42" stroke-width="3" paint-order="stroke" font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="15">' + (i + 1) + '</text>') +
+      '<rect x="' + lx + '" y="' + ly + '" width="' + w + '" height="24" rx="12" fill="' + (i === next ? '#ffb703' : '#fffdf7') + '" stroke="#2b2d42" stroke-width="2"/>' +
+      '<text x="' + (lx + w / 2) + '" y="' + (ly + 17) + '" text-anchor="middle" fill="#2b2d42" font-family="Baloo 2,Arial Rounded MT Bold,sans-serif" font-weight="800" font-size="13">' + label + '</text></g>';
+  });
+  if(next >= 0){
+    const pt = PLACES[next].map;
+    out += '<g transform="translate(' + (pt.x - 46) + ',' + (pt.y - 22) + ')"><rect x="0" y="6" width="28" height="14" rx="4" fill="#e85d04" stroke="#2b2d42" stroke-width="2.2"/>' +
+           '<circle cx="7" cy="21" r="4" fill="#2b2d42"/><circle cx="21" cy="21" r="4" fill="#2b2d42"/></g>';
+  }
+  layer.innerHTML = out;
+}
+
+const stampList = $('#stampList');
+PLACES.forEach((p, i) => {
+  const card = document.createElement('article');
+  card.className = 'box stamp';
+  card.dataset.place = p.id;
+  const art = PLACE_ART[p.id]
+    ? '<svg viewBox="0 0 260 112" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + PLACE_ART[p.id] + '</svg>'
+    : '<div class="emoji-art" aria-hidden="true">' + p.emoji + '</div>';
+  const rockLabel = p.rockType.charAt(0).toUpperCase() + p.rockType.slice(1);
   card.innerHTML =
-    '<h3><span>'+place.emoji+'</span>'+place.name+'</h3>' +
-    '<div class="region">'+place.region+'</div>' +
-    '<p>'+place.blurb+'</p>' +
-    '<button type="button" class="place-jump">'+place.link.label+'</button>';
-  card.querySelector('.place-jump').addEventListener('click', () => jumpToTool(place));
-  placesList.appendChild(card);
+    '<div class="frame">' +
+      '<div class="art">' + art + '<span class="pill label c-gold seal" hidden>★ SPOTTED!</span></div>' +
+      '<div class="meta"><span class="pill label rock-' + p.rockType + '">' + rockLabel + '</span><span class="region">Stop ' + (i + 1) + '</span></div>' +
+      '<h2></h2><div class="region"></div><p class="teaser"></p>' +
+      '<details><summary>Read the full story</summary><p class="blurb"></p></details>' +
+    '</div>' +
+    '<footer>' +
+      '<button type="button" class="btn press c-sand spot" aria-pressed="false"><span class="tick"></span><span class="lbl">Spot it!</span></button>' +
+      '<button type="button" class="btn press c-places-d jump"></button>' +
+    '</footer>';
+  card.querySelector('h2').textContent = p.name;
+  card.querySelectorAll('.region')[1].textContent = p.region;
+  card.querySelector('.teaser').textContent = p.teaser;
+  card.querySelector('.blurb').textContent = p.blurb;
+  card.querySelector('.jump').textContent = p.link.label;
+  card.querySelector('.jump').addEventListener('click', () => jumpToTool(p));
+  card.querySelector('.spot').addEventListener('click', () => {
+    if(progress.places.includes(p.id)){ undiscover('places', p.id); }
+    else{
+      discover('places', p.id, 'Gold stamp: ' + p.name);
+      const seal = card.querySelector('.seal');
+      seal.classList.remove('slam'); void seal.offsetWidth; seal.classList.add('slam');
+    }
+  });
+  stampList.appendChild(card);
 });
+function renderStamps(){
+  $$('.stamp').forEach(card => {
+    const on = progress.places.includes(card.dataset.place);
+    const btn = card.querySelector('.spot');
+    btn.classList.toggle('c-gold', on);
+    btn.classList.toggle('c-sand', !on);
+    btn.setAttribute('aria-pressed', on);
+    btn.querySelector('.tick').textContent = on ? '✓' : '';
+    btn.querySelector('.lbl').textContent = on ? 'Gold stamp earned!' : 'Spot it!';
+    card.querySelector('.seal').hidden = !on;
+  });
+}
 
 function jumpToTool(place){
   const link = place.link;
   showSection(link.section);
-  if(link.section === 'rockcycle'){
-    rcSlider.value = link.preset;
-    updateRockCycle();
-  } else if(link.section === 'time'){
-    timeSlider.value = link.preset;
-    updateTime();
-  } else if(link.section === 'layers'){
-    selectLayer(link.preset);
-  } else if(link.section === 'plates'){
-    selectPlate(link.preset);
-  }
+  if(link.section === 'rockcycle'){ rcSlider.value = link.preset; updateRockCycle(false); }
+  else if(link.section === 'time'){ timeSlider.value = link.preset; updateTime(false); }
+  else if(link.section === 'layers'){ selectLayer(link.preset, false); }
+  else if(link.section === 'plates'){ selectPlate(link.preset, false); }
 }
 
 /* ---------- init ---------- */
-updateRockCycle();
-selectLayer('crust');
-updateTime();
-selectPlate('convergent');
+updateRockCycle(false);
+selectLayer('crust', false);
+updateTime(false);
+selectPlate('convergent', false);
+showFact();
+renderProgress();
 showSection('home');
 </script>
 </body>
